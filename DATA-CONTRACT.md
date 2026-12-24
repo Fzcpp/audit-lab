@@ -1,21 +1,32 @@
 # DATA-CONTRACT — audit-lab 数据契约
 
-本文件定义 `data/report.json`（`schemaVersion: "audit-lab-1"`）的字段、语义、确定性规则与后续实验（M0b / M1 / M2 / M3）的扩展约定。实现位于 `tools/lib/report.mjs`（构建）与 `tools/lib/refresh.mjs`（读写），测试位于 `test/refresh.test.mjs`、`test/build.test.mjs`。
+本文件定义 `data/report.json`（`schemaVersion: "audit-lab-1"`）的字段、语义、确定性规则与后续实验（M0b / M1 / M2 / M3）的扩展约定。实现位于 `tools/lib/report.mjs`（基础报告与扩展组装）、`tools/lib/extra-reports.mjs`（多报告源自适应提取）与 `tools/lib/refresh.mjs`（读写），测试位于 `test/refresh.test.mjs`、`test/build.test.mjs`、`test/multi-report.test.mjs`。
 
 ## 1. 数据目录
 
 ```text
 data/
-├─ report.json            规范化看板数据（本契约主体），供 M19 看板 UI 读取
+├─ report.json            规范化看板数据（本契约主体），供看板 UI 读取
 └─ raw/
    ├─ m0a-results.json    ../audit/reports/m0a/m0a-results.json 原样副本
-   └─ M0A-REPORT.md       ../audit/reports/m0a/M0A-REPORT.md 原样副本
+   ├─ M0A-REPORT.md       ../audit/reports/m0a/M0A-REPORT.md 原样副本
+   ├─ m0b/                可选：仅当 M0b 源文件存在时写入
+   │  ├─ runtime-clash-royale.json
+   │  ├─ runtime-boxhead.json
+   │  └─ M0B-RUNTIME-REPORT.md
+   └─ experiments/        可选：仅当 M1 / mountIR / divergences / baseline 源文件存在时写入
+      ├─ m1/BATCH-PROTOTYPE-REPORT.md
+      ├─ m1/batch-prototype.json
+      ├─ m1/batch-prototype/dpr1/fixture.png ...（保留 m1 下相对子路径的 PNG/JPG）
+      ├─ mountir/...      （reports/mountir/ 下的 MD/JSON/PNG/JPG，保留相对路径）
+      ├─ divergences/results.json
+      └─ baseline/c8b2f04-four-blocks.json
 ```
 
 - `data/` 由 `npm run refresh` 全量重建（先清空再写入）；**不要手改**，改收集器后重跑。
-- `data/`（含 `data/raw/`）必须提交入库；`site/data/` 由 `npm run build` 从 `data/` 递归复制。
-- 后续阶段的原始报告同样以「原样副本」存放在 `data/raw/`（文本按 LF 规范化，见 §3），文件名保持稳定并在 `report.json` 中以相对指针引用。
-- 仓库内 `audit-lab/.gitattributes` 声明 `* text=auto eol=lf`（二进制 `*.png binary`），确保 Windows 与 Linux 检出后的工作区与 blob 都是 LF，与 `data/raw/` 的规范字节一致。
+- `data/`（含 `data/raw/`）必须提交入库；`site/data/` 由 `npm run build` 从 `data/` **递归复制**（含任意深度子目录与 PNG/JPG 二进制），URL 去掉 `?v=` 后相对 `site/` 根可达。
+- 后续阶段的原始报告同样以「原样副本」存放在 `data/raw/`：文本（`.json` / `.md`）按 LF 规范化后写入；二进制图片（`.png` / `.jpg` / `.jpeg`）**不做文本转换、按原始字节原样复制**（见 §3 规范字节说明）。
+- 仓库内 `audit-lab/.gitattributes` 声明 `* text=auto eol=lf`（二进制 `*.png binary`），确保 Windows 与 Linux 检出后的工作区与 blob 字节一致：文本为 LF，PNG 保持原始二进制字节，与 `data/raw/` 写入字节一致。
 
 ## 2. 顶层结构
 
@@ -29,6 +40,7 @@ data/
   "methodology": { "…": "…" },
   "phases": [ "…" ],
   "m0a": { "…": "…" },
+  "m0b": { "…": "…（可选）" },
   "experiments": []
 }
 ```
@@ -43,7 +55,10 @@ data/
 | `methodology` | object | 源报告完整方法论：`productionSource`、`innerHtmlAccounting`、`templateSourceId`、`shapeKeys`、`slots`、`weights`、`coverage`、`loopBoundEstimate`、`cssDeps`、`gate`、`limitations` 等 |
 | `phases` | array | 阶段概览，固定顺序 `M0a`、`M0b`、`M1`、`M2`、`M3`，详见 §4 |
 | `m0a` | object | M0a 静态组件模板审计数据，详见 §5 |
-| `experiments` | array | 后续阶段实验记录扩展位；当前为 `[]`，约定见 §6 |
+| `m0b` | object（可选） | M0b 运行时采样汇总节点，**仅当 `reports/` 下发现任意受支持的额外报告源时出现**，详见 §6.2 |
+| `experiments` | array | 实验记录数组：无任何额外报告源时为 `[]`；有额外报告源时含 `m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype` 及可选报告条目，详见 §6.1 |
+
+**向后兼容铁律（字节一致）**：当 audit 根下**不存在**下列任一文件/目录时（`reports/m0b/runtime-clash-royale.json`、`runtime-boxhead.json`、`M0B-RUNTIME-REPORT.md`，`reports/m1/BATCH-PROTOTYPE-REPORT.md`、`batch-prototype.json`，`reports/mountir/` 或 `reports/mountir/mountir-results.json`，`reports/divergences/results.json`，`reports/baseline/c8b2f04-four-blocks.json`），`report.json` 输出与改造前 M0a-only 版本**逐字节完全一致**：不出现 `m0b` 键，`experiments` 为 `[]`，`phases` 不附加 `evidenceStatus` / `evidenceSummary` / `experimentIds`，`status` 保持 `["done","pending","pending","pending","pending"]`。
 
 ## 3. `source`（来源块）
 
@@ -61,7 +76,7 @@ data/
 
 约束：`source` 中所有路径必须是相对标签；`report.json` 不得出现 `D:/…`、`C:\…` 等机器绝对路径，也不得出现运行期时间戳或随机数。
 
-**规范字节（LF）**：`refresh` 读取文本源（`m0a-results.json`、`M0A-REPORT.md`、`typora-baseline.json`）后，统一先做 `\r\n` 与孤立 `\r` → `\n` 的 LF 规范化（实现见 `tools/lib/util.mjs` 的 `normalizeTextToLf`）。`sourceResultSha256`、`sourceReportMdSha256`、`raw` 指针中的 `?v=`（sha256 前 10 位）以及写入 `data/raw/` 的文件字节全部基于这份 LF 规范字节；`data/report.json` 与 `data/raw/*` 一律为 UTF-8 + LF，不含 `\r`。仓库 `audit-lab/.gitattributes` 声明 `* text=auto eol=lf`（`*.png binary`），因此 Windows（`core.autocrlf=true`）与 Linux 检出的工作区与 blob 字节一致，`npm run refresh` 在任意平台产出逐字节相同的结果。
+**规范字节（LF 与二进制）**：`refresh` 读取文本源（`.json`、`.md`，含 `m0a-results.json`、`M0A-REPORT.md`、`typora-baseline.json` 及 M0b / M1 / mountIR / divergences / baseline 的文本文件）后，统一先做 `\r\n` 与孤立 `\r` → `\n` 的 LF 规范化（实现见 `tools/lib/util.mjs` 的 `normalizeTextToLf`）。这些文本的 `sha256`、`?v=`（sha256 前 10 位）以及写入 `data/raw/` 的字节全部基于这份 LF 规范字节，`data/raw/**` 的文本与 `data/report.json` 均为 UTF-8 + LF、不含 `\r`。图片（`.png` / `.jpg` / `.jpeg`）不做 LF 规范化，`sha256` 与 `?v=` 直接基于源文件原始字节，`data/raw/` 副本也与源字节逐位相同。仓库 `audit-lab/.gitattributes` 声明 `* text=auto eol=lf`（`*.png binary`），因此 Windows（`core.autocrlf=true`）与 Linux 检出的工作区与 blob 字节一致，`npm run refresh` 在任意平台产出逐字节相同的结果。
 
 ## 4. `phases`（阶段数组）
 
@@ -71,15 +86,20 @@ data/
 | --- | --- | --- |
 | `id` | string | `"M0a"` \| `"M0b"` \| `"M1"` \| `"M2"` \| `"M3"` |
 | `name` | string | 阶段中文名 |
-| `status` | string | `"done"` \| `"pending"`（后续可追加 `"in-progress"`；UI 按未知状态降级展示） |
-| `summary` | string | 一句话状态 / 目标说明 |
+| `status` | string | `"done"` \| `"pending"`（保持原有取值集合不变；实验报告到位但统一硬门未验收前**不改为 `done`**） |
+| `summary` | string | 一句话状态 / 目标说明；阶段有实测证据时追加「证据进度」一句，原目标说明保留在前 |
 | `gateTarget` | string（pending 阶段） | 统一门目标摘要（取自 `audit/docs/06-QUALITY-GATES-AND-MILESTONES.md` 等） |
 | `gateSource` | string | 目标 / 结论出处（相对 `audit/` 的文档路径） |
 | `gate` | object（done 阶段） | `{ rule, thresholds, mostConservativeTop50TemplateSourceId, verdictCode, verdict }` |
 | `metrics` | object（done 阶段） | M0a 关键计数：`games`、`innerHtmlAssignmentCount`、`innerHtmlExtractedCount`、`innerHtmlNonLiteralCount`、`htmlFragmentCount`、`childTemplateCount`、`templateSourceIdGroups`、`componentShapeKeyGroups`、`tagShapeKeyGroups`、`mostConservativeTop50TemplateSourceId`、`verdictCode`、`verdict`、`perGameVerdictCounts` |
-| `experimentIds` | string[]（可选） | 关联 `experiments[]` 中同阶段实验的 `id`；缺失视为 `[]` |
+| `evidenceStatus` | string（可选） | `"pending"` \| `"partial"` \| `"measured"`：已接入实验证据的齐备程度，与 `status`（硬门验收状态）分离；无证据时不写入该键 |
+| `evidenceSummary` | string（可选） | `evidenceStatus` 口径说明（提示 `status` 保持 `pending` 的原因） |
+| `experimentIds` | string[]（可选） | 关联 `experiments[]` 中同阶段实验的 `id`；有证据接入时写入，缺失视为 `[]` |
 
-M0a 当前为 `done`（4 游戏 / 47 赋值点 / 45 模板组 / 统一门 `continue-component-ir`）；M0b、M1、M2、M3 为 `pending`，各附统一门目标摘要，待对应实验数据接入后更新 `status` 并补充 `metrics` / `gate` / `experimentIds`。
+M0a 当前为 `done`（4 游戏 / 47 赋值点 / 45 模板组 / 统一门 `continue-component-ir`）；M0b、M1、M2、M3 的 `status` 默认 `pending`，各附统一门目标摘要。有额外报告接入时：
+
+- **M0b**：关联 `experiments` 中 `phase === "M0b"` 的项。当所有关联项均 `prototype-measured` 时 `evidenceStatus: "measured"`（含 `m0b-four-blocks-baseline` 时其也必须已到位）；部分关联项有实测或附件时为 `"partial"`；无关联证据时不写 `evidenceStatus`。
+- **M1**：关联 `m1-batch-prototype` 与 `m1-mountir-prototype`（及 `phase === "M1"` 的实验）。两者都 `prototype-measured` 时 `evidenceStatus: "measured"`；仅其中之一实测或只有部分附件时为 `"partial"`；全缺时不写 `evidenceStatus`（关联实验项本身仍标 `pending`）。
 
 ## 5. `m0a`（M0a 静态审计数据）
 
@@ -121,48 +141,120 @@ M0a 当前为 `done`（4 游戏 / 47 赋值点 / 45 模板组 / 统一门 `conti
 - `m0a.raw.md` → `data/raw/M0A-REPORT.md?v=<md LF sha10>`；`m0a.raw.json` → `data/raw/m0a-results.json?v=<json LF sha10>`。
 - `npm run refresh` 将两份源报告按 LF 规范化后原样写入 `data/raw/`；`npm run build` 递归复制 `data/` 到 `site/data/`，并校验所有 `raw` 指针在 `site/` 下存在，缺失则报错。
 
-## 6. 后续扩展约定（M0b / M1 / M2 / M3）
+## 6. 后续扩展（M0b / M1 / 可选报告源）
 
-### 6.1 `experiments` 数组
+收集器 `tools/lib/extra-reports.mjs` 只扫描固定白名单路径（不递归扫描整个 `reports/`），且只要其中任一源文件或 `reports/mountir/` 目录存在，就统一产出完整的实验清单（已存在的源提取实测数据，未产出的实验项标 `pending` 并写明「未运行/待实测」）。没有任何白名单源时，输出与 §2 所述 M0a-only 完全一致。
 
-后续实验（M0b 运行时采样、M1 显式 mountIR 原型、M2 真游戏 opt-in、M3 规模化 / wx）以追加方式写入顶层 `experiments` 数组。每条建议结构：
+### 6.1 `experiments` 数组项结构
 
-```json
-{
-  "id": "m0b-runtime-sampling-20261224",
-  "phase": "M0b",
-  "title": "运行时 MutationObserver 覆盖采样",
-  "status": "done",
-  "updatedAt": "2026-12-24",
-  "summary": "一句话结论（保留诚实局限）",
-  "metrics": { "gameCount": 4, "sampledNodes": 0 },
-  "gate": { "target": "…", "passed": true, "details": "…" },
-  "raw": {
-    "report": "data/raw/m0b-runtime.json?v=<sha10>",
-    "summary": "data/raw/M0B-REPORT.md?v=<sha10>"
-  }
-}
-```
+| 字段 | 类型 | 语义 |
+| --- | --- | --- |
+| `id` | string | 稳定唯一标识：`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype`、`divergences-live-results`、`m0b-four-blocks-baseline` |
+| `phase` | string（可选） | 对应 `phases[].id`（`"M0b"` / `"M1"`；`divergences-live-results` 跨基线缺陷复现，不绑定单一阶段，不写 `phase`） |
+| `name` | string | 中文实验名 |
+| `status` | string | `"prototype-measured"` \| `"pending"`（沿用任务约定的取值；表示该实验原型/采样数据是否齐备，**不**等同于阶段门禁通过） |
+| `summary` | string | 中文摘要，含真实核心数字；`pending` 时明确包含「未运行/待实测」与缺失源文件路径 |
+| `metrics` | object | 自适应提取的结构化指标（只保留数值、布尔值、短标签与嵌套指标对象，详见各源规则） |
+| `artifacts` | string[] | 全部已复制 raw 文件（含文本与 PNG/JPG）的 URL 列表：`data/raw/<相对路径>?v=<sha256前10位>` |
+| `caveats` | string[] | 局限性与口径警示（提取自源报告 `caveats` / `disclaimer` / `evidenceLabels` 等，外加诚实口径声明） |
+| `artifactSources` | object[] | 与 `artifacts` 对应的来源清单：`[{ sourceRel: "../audit/reports/…", sha256: "<64位hex>", raw: "<同 artifacts 指针>" }]`，显式记录每个源文件的完整 sha256 |
+| `images` | object（可选） | 图片映射：`{ "<相对 audit 根的路径，如 reports/m1/batch-prototype/dpr1/fixture.png>": "data/raw/experiments/m1/batch-prototype/dpr1/fixture.png?v=<sha10>" }`；无图片时省略该键 |
 
-- `id`：全局唯一、稳定（建议 `<phase>-<topic>-<YYYYMMDD>`）；`phase` 对应 `phases[].id`。
-- `status`：`"pending"` \| `"done"` \| `"blocked"` \| `"superseded"`。
-- `metrics` / `gate` 结构由各阶段自定义，但必须保留真实口径与局限性说明，禁止美化或改写门禁结论。
-- `raw`：同样使用 `data/raw/<文件名>?v=<sha10>` 相对指针；原始报告原样复制进 `data/raw/`，并在 `report.json` 中记录文件 sha256（可放在实验项或 `source` 扩展字段中）。
+各 `id` 的提取规则与 `status` 判定：
 
-### 6.2 `phases[]` 扩展
+1. **`m0b-runtime-sampling`**（`phase: "M0b"`）：
+   - 源：`reports/m0b/runtime-clash-royale.json`、`runtime-boxhead.json`、`M0B-RUNTIME-REPORT.md`。
+   - `status`：两款游戏 JSON 均存在且合法时为 `"prototype-measured"`；任一缺失（含仅 1 款到位或只有 MD）为 `"pending"`。
+   - `metrics`：`gamesMeasured`、`gamesExpected(=2)`、`stepsTotal`、`stepsPassed`、`stepsCompletionRate`、`domWriteCalls`、`domWriteChanged`、`domWriteChangeRate`、`perGame`（逐游戏 `metrics` 摘要）。
+   - raw 存放：`data/raw/m0b/<原文件名>`（文本 LF 规范化）。
+2. **`m1-batch-prototype`**（`phase: "M1"`）：
+   - 源：`reports/m1/batch-prototype.json` 与 `BATCH-PROTOTYPE-REPORT.md`（kind 形如 `audit-batch-prototype-report`）。
+   - `status`：`batch-prototype.json` 存在且合法时为 `"prototype-measured"`；否则（含仅有 MD）为 `"pending"` 并在 summary 写明「未运行/待实测」。
+   - `metrics`（从 `summary` 与 `dpr` 自适应提取，剥离 `environment` / `lock` 等含机器绝对路径的块）：
+     - `updateIterations`、`drawCallsPerFrame`（`dpr1`/`dpr2`/`prototypeTargetMax`）、`prototypeTargetMet`、`drawCallsBreakdownDpr1`、`useProgramPerFrame`；
+     - `singleUpdateBufferSubData`（各 DPR `calls`/`bytes`）；
+     - `updateLoop`（各 DPR `iterations`/`totalMs`/`avgUpdateMs`/`avgFieldWriteMs`/`avgSubmitMs`/`avgBufferSubDataCalls`/`avgBufferSubDataBytes`/`avgChangedBlocks`/`avgDrawCalls`/`stateRestored` 等数值与布尔字段）；
+     - `pixelDiff`（`dpr1`/`dpr2` × `base`/`updated` 的 `width`/`height`/`totalPixels`/`paintDiffRatio`/`diffGt4Pixels`/`maxDelta`/`meanMaxChannelDelta`/`pixelmatchCount`/`blobCount`/`maxBlobPixels`，若 `summary.pixelDiff` 缺失则从 `dpr.<n>.diff` 回退读取）；
+     - `dpr`（各 DPR `dpr`/`viewport` 字符串/`dprVerified`/`glError`）、`errors`（`pageErrorsTotal` 等计数）、`evidenceLabels`（`prototypeMeasured`/`estimatedOrInference`/`unverified` 字符串数组）。
+   - `caveats`：合并 `evidenceLabels.estimatedOrInference` 与 `evidenceLabels.unverified`，并附「原型夹具实测不等于真游戏 opt-in 接入验收」说明。
+   - raw 存放与图片发现：
+     - 文本写入 `data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md` 与 `data/raw/experiments/m1/batch-prototype.json`。
+     - 图片收集范围 = `reports/m1/batch-prototype.json` 字符串中引用的 PNG/JPG ∪ Markdown 中引用的图片路径 ∪ `reports/m1/` 目录下递归存在的全部 PNG/JPG（限制在 `reports/m1/` 内、拒绝 `..` 越界与绝对路径；按相对 `reports/m1/` 的路径字典序排序去重）。
+     - 每张图片写到 `data/raw/experiments/m1/<相对 reports/m1/ 的路径>`（如 `data/raw/experiments/m1/batch-prototype/dpr1/fixture.png`），原始字节复制，URL 带 `?v=<图片 sha256 前 10 位>`，同时出现在 `artifacts` 与 `images` 中。
+3. **`m1-mountir-prototype`**（`phase: "M1"`）：
+   - 源：`reports/mountir/mountir-results.json`（同时把 `reports/mountir/` 下所有 `.md`/`.json` 文本与 `.png`/`.jpg` 图片递归原样收进 `data/raw/experiments/mountir/<相对路径>`）。
+   - `status`：`mountir-results.json` 存在且合法时为 `"prototype-measured"`；目录存在但 JSON 不存在、或任何其他额外报告存在导致统一输出实验清单时，该项为 `"pending"`，summary 写明「未运行/待实测（缺少 reports/mountir/mountir-results.json）」。
+   - `metrics`：通用数值/布尔提取——依次从 `summary`、`totals`、`overall`、顶层对象收集有限的 number/boolean 及短标签 string（≤80 字符且不含路径分隔符），并附带 `<key>Count` 顶层数组长度计数、`byVerdict`/`verdictCounts`/`counts`/`stats` 等子对象内的数值键；同时附源 `caveats`/`limitations`（若有）。
+   - `images`：收集到的 mountIR 图片映射（若有）。
+4. **`divergences-live-results`**（无 `phase` 字段）：
+   - 仅当 `reports/divergences/results.json` 存在且为合法 JSON 时追加（不存在则跳过、不误判为失败或 pending 条目）。
+   - `status: "prototype-measured"`，`metrics` 用上述通用数值/布尔/数组计数提取，`raw` 复制到 `data/raw/experiments/divergences/results.json`。
+5. **`m0b-four-blocks-baseline`**（`phase: "M0b"`）：
+   - 仅当 `reports/baseline/c8b2f04-four-blocks.json` 存在且为合法 JSON 时追加（不存在则跳过）。
+   - `status: "prototype-measured"`，`metrics` 用通用提取（保留 `windowValid` 等布尔值与数值指标），`raw` 复制到 `data/raw/experiments/baseline/c8b2f04-four-blocks.json`；`caveats` 明确说明其不替代 M0b 其余硬门。
 
-- 阶段完成时将对应 `phases[]` 项的 `status` 由 `pending` 改为 `done`，补充 `metrics`、`gate` 与 `experimentIds`（引用 `experiments[].id`）；保留原 `id` / `name` / `summary` 字段名。
-- 新增阶段时在 `phases` 末尾追加（保持 M0a→M3 顺序），并同步更新 `DATA-CONTRACT.md` 与测试。
+### 6.2 顶层 `m0b` 节点（可选）
 
-### 6.3 兼容性与版本
+只要 §2 的任一额外报告源存在，`report.json` 顶层就包含 `m0b` 节点（放在 `m0a` 之后、`experiments` 之前）。若三款 M0b 文件都不存在，`m0b` 节点本身记录空状态（`evidenceStatus: "pending"`、游戏条目 `status: "pending"`、`summary` 含「未运行/待实测」、`raw.*: null`）。
 
-- 追加新字段、新 `experiments` 项、新 `phases` 项均保持 `schemaVersion: "audit-lab-1"`；UI 必须忽略未知字段。
+| 字段 | 类型 | 语义 |
+| --- | --- | --- |
+| `evidenceStatus` | string | `"measured"`（两款游戏 runtime JSON 齐备）/ `"partial"`（部分 JSON 或仅 MD）/ `"pending"`（无 M0b 文件） |
+| `status` | string | `"prototype-measured"` 或 `"pending"`（与 `m0b-runtime-sampling` 实验项一致） |
+| `summary` | string | 整体摘要（说明实测覆盖与未测计时硬门的边界） |
+| `source` | object | `{ rootLabel: "../audit/reports/m0b", files: [{ rel: "../audit/reports/m0b/…", sha256, raw }] }`：每个已存在源文件的相对标签、完整 sha256（LF 规范字节）与 `?v=` 指针 |
+| `raw` | object | `{ clashRoyale, boxhead, md }`：各键为 `data/raw/m0b/<文件名>?v=<sha10>`；对应源文件不存在时为 `null` |
+| `games` | object | `{ "clash-royale": <gameSummary>, "boxhead": <gameSummary> }`（键固定为游戏 id，恒有这两项） |
+| `aggregate` | object | `expectedGames(2)`、`measuredGames`、`stepsTotal`、`stepsPassed`、`stepsCompletionRate`、`domWriteCalls`、`domWriteChanged`、`domWriteChangeRate`、`dataQualityOkCount`（跨游戏求和） |
+| `caveats` | string[] | 合并两款游戏及缺文件的局限说明（已做路径脱敏） |
+
+`m0b.games["clash-royale"]` / `m0b.games["boxhead"]` 结构（**自适应提取函数 `summarizeM0bGame`**，缺失字段一律降级为 `null` / `{}` 而不抛错）：
+
+- `gameId`、`schemaVersion`、`status`（单款 JSON 存在为 `"prototype-measured"`，缺失为 `"pending"`）、`evidenceStatus`（`"measured"` / `"pending"`）、`raw`（单款 JSON 指针或 `null`）、`summary`（中文实测摘要）、`caveats`（源 `samplingScope.caveats` + `disclaimer`，合并去重并脱敏）。
+- 单款缺失时其余结构为：`metrics: null`，`summary` 写明「未运行/待实测」。
+- `metrics`（核心平铺指标，便于卡片/KPI 直接读取）：
+  - `stepsTotal`、`stepsPassed`、`stepsCompletionRate`（`steps` 数组中 `ok===true` 或 `pass===true` 或 `status ∈ {pass,passed,ok}` 的项计为通过）；
+  - `domWriteCalls`、`domWriteChanged`、`domWriteChangeRate`；
+  - `innerHtmlCalls`、`innerHtmlChanged`；
+  - `componentMatchedWriteShare`、`anyTemplateMatchedWriteShare`；
+  - `l1CallShare`、`l2CallShare`、`l3CallShare`。
+- `sampling`：`stepsTotal`、`stepsPassed`、`stepsCompletionRate`、`failedSteps`（未通过步骤名数组）、`flowOk`、`flowError`、`durationMs`、`viewport`（字符串 `"390x844"` 或由 `{width,height}` 拼成）、`devicePixelRatio`。
+- `domWrites`（DOM 写调用总数 vs 实际变更数）：
+  - `{ calls, changed, unchanged, changeRate, source }`；
+  - 自适应优先级：① `domWrites.calls` / `domWrites.totalCalls`（备选顶层简化结构）→ ② `tierEstimate.totals.wrappedCalls`（或 `classifiedCalls`/`calls`，包装器全量写调用口径）→ ③ 累加 `runtimeCapture.counters` 各写入 API（`innerHTML`/`insertAdjacentHTML`/`createElement(NS)`/`appendChild`/`insertBefore`/`removeChild`/`replaceChildren`）+ `textContent`/`styleSetProperty`/`setAttribute`/`removeAttribute` + `classList`（`calls` 直取或 `add/remove/toggle/replace` 求和）的 `calls` 与 `changed`；`source` 标明口径来源。
+- `innerHtml` / `insertAdjacentHtml`：对应 `runtimeCapture.counters.*`（或顶层同名对象）的 `{ calls, changed, unchanged, empty, truncated }`。
+- `writesByApi`：按 API 名（`innerHTML`、`insertAdjacentHTML`、`createElement`、`appendChild`、`textContent`、`style.setProperty`、`setAttribute`、`classList` 等）列出 `{ calls, changed }`，便于拆分查看。
+- `mutationObserver`：`runtimeCapture.mutations` 的数值计数（`records`/`addedNodes`/`removedNodes`/`addedElements`/`removedElements`/`addedTexts`/`removedTexts`/`attrMutations`/`charDataMutations`/`bucketPushed`/`bucketOverwritten`）。
+- `attribution`（innerHTML 模板形态归因）：
+  - `totals`：`capturedMarkupWrites`、`parseableWrites`、`unparseableWrites`、`parsedElementNodes`、`parseableWriteShare`、`unparseableWriteShare`；
+  - `ringCoverage`：`markupRecordsInRing`/`totalMarkupCalls`/`ringCapacity`/`ringOverwritten`/`capturedAllMarkupCalls`；
+  - `coverage`：`exactComponent`、`componentMatched`、`anyTemplateMatched`、`unmatched`、`unparseable` 各自的 `writes`/`nodes`/`writeShare`/`nodeShare`（某层级只有占比数字时也包成 `{ writeShare }`）；
+  - `tierCounts`：五个归因层的 `{ writes, nodes, writeShareOfCaptured, nodeShareOfParsed }`；
+  - `unparseableByReason`：各原因计数字典；
+  - `topShapes`：从 `attribution.runtimeShapes`（备选 `topShapes`）按 `nodes`（或 `nodeWeight`）降序取前 5，每项 `{ rank, componentShapeKey, signature, elementCount, instances, nodes, nodeShareOfParsed, matchedTemplateSourceIds }`（`matchedTemplateSourceIds` 取前 3，元素为 `{ key, count }` 或 `{ key, count:null }`）；
+  - `topConcentration`：`top1NodeShare` / `top5NodeShare` / `top10NodeShare`（Top-N 节点数之和 ÷ `parsedElementNodes`）。
+- `tierEstimate`（L1/L2/L3 估算占比）：
+  - `{ label（默认 "【估算】"）, scopeNote, totals（wrappedCalls/wrappedChanged/classifiedCalls/classifiedChanged/l1Calls…l3Changed）, tiers: { L1, L2, L3 }, unclassified, conservation }`；
+  - 每个 `tiers.L*` 为 `{ calls, changed, shareOfCalls, shareOfChanged }`：优先取源 `tierEstimate.tiers.L1/L2/L3` 的占比字段，缺失时按 `calls / (classifiedCalls || wrappedCalls)`、`changed / (classifiedChanged || wrappedChanged)` 计算（也兼容小写 `l1`/`l2`/`l3` 键名）。
+- `health`：`pageErrorCount`、`consoleErrorCount`、`dataQualityOk` 与 `consistency` 布尔核验字典（支持 `consistency.*` 或 `errors.pageErrors` 数组长度回退）。
+
+**路径脱敏**：所有进入 `report.json` 的字符串字段（summary、caveats、flowError、shape signature、sample reasons 等）均经 `sanitizeText` 处理——把本次 `auditRoot` 绝对路径替换为 `<audit-root>`，盘符路径（`C:/…`、`D:\…`）替换为 `<abs-path>`，`http(s)://host:port/` 来源替换为 `<local-origin>/`（不泄漏本机端口与机器目录）；并限制字符串最大长度防止异常长文本撑爆报告。`raw` 中的 URL 与 `sourceRel` 本来就是相对路径，不脱敏也不受影响。原始报告字节只在 `data/raw/` 原样保留。
+
+### 6.3 源 JSON 损坏时的行为
+
+基础 M0a 源（`m0a-results.json`、`typora-baseline.json`）校验保持原规则不变。扩展源若**文件存在但不是合法 JSON**，`refresh` 抛出明确中文错误（`额外报告 JSON 不是合法 JSON：<相对路径>`）并非零退出，不静默吞掉坏报告；若文件**不存在**则按「未运行/待实测」或「跳过」规则处理。
+
+### 6.4 兼容性与版本
+
+- 追加新字段（顶层 `m0b`、`phases[].evidenceStatus` / `evidenceSummary` / `experimentIds`、`experiments[]` 项）均保持 `schemaVersion: "audit-lab-1"`；UI 必须忽略未知字段。
+- 既有字段（`m0a`、`source`、`phases[].status` 取值集合、`phases` 顺序、`experiments` 在无额外报告时的空数组语义）语义完全不变。
 - 只有删除 / 重命名既有必填字段或改变既有字段语义时才递增到 `"audit-lab-2"`，并同步更新 `tools/lib/report.mjs`、本契约与测试。
-- `raw` 文件只增不改：需要更新报告时用新文件名或重跑 `refresh` 重新计算 `?v=`，保证浏览器不会复用旧缓存。
+- `raw` 文件每次 `refresh` 随 `data/` 一起重建；URL 中的 `?v=` 始终等于当前 `data/raw/` 目标文件字节的 sha256 前 10 位，保证内容变更后浏览器不复用旧缓存。
 
 ## 7. 确定性、跨平台 LF 与校验
 
-- **规范字节 = LF**：文本源读取后先按 `\r\n?` → `\n` 规范化（`normalizeTextToLf`），sha256、`?v=` 与写出的 `data/raw/*` 全部使用 LF 规范字节；`data/report.json` 序列化为 2 空格缩进 + 换行结尾的 LF；`data/**`、`tools/**`、`test/**` 等文本统一 LF，由 `audit-lab/.gitattributes`（`* text=auto eol=lf`）保证 Windows / Linux 检出后工作区与 blob 字节一致。`report.json` 不写运行期时间、随机数、机器绝对路径；`source` 只用相对标签；`data/` 每次重建，连续两次 `npm run refresh` 的产物逐字节一致（测试覆盖，并在 LF 规范化临时副本中验证与工作树生成结果逐字节一致）。
-- **刷新校验**：`refresh` 校验 audit 根存在、`reports/m0a/m0a-results.json` 存在、`M0A-REPORT.md` 存在、`typora-baseline.json` 存在且含 `commit`；JSON 非法、`schemaVersion !== "m0a-static-1"`、`games` 不是 4 款、关键字段缺失或口径常量不符均明确中文报错并非零退出。
-- **构建校验**：`build` 校验 `data/report.json` 存在且为合法对象（含 `schemaVersion`）、`m0a.raw` 相对指针存在于 `site/`；缺少 `index.html` / `app.css` / `app.js`（M18 过渡期）仅告警跳过。
-- **测试**：`npm test`（`node --test`）覆盖真实 `../audit` 数据刷新确定性（对规范 LF 字节求哈希、已提交 `data/raw/*` 与 `report.json` 无 `\r` 且哈希 / `?v=` 严格一致）、错误分支、默认 / 环境变量 / CLI 优先级、build 临时夹具（缺报告、哈希重写与左边界、递归复制、可选文件缺失、raw 指针校验、CLI 守卫）、骨架文件与源码扫描（无动态代码执行 / 浏览器 API / 第三方导入）。
+- **规范字节 = 文本 LF / 二进制原字节**：文本源读取后先按 `\r\n?` → `\n` 规范化（`normalizeTextToLf`），其 sha256、`?v=` 与写出的 `data/raw/` 文本全部使用 LF 规范字节；图片按原始字节计算 sha256 / `?v=` 并原样写出。`data/report.json` 序列化为 2 空格缩进 + 换行结尾的 LF；`audit-lab/.gitattributes`（`* text=auto eol=lf`、`*.png binary`）保证 Windows / Linux 检出后工作区与 blob 字节一致。
+- `report.json` 不写运行期时间、随机数或机器绝对路径（额外源中的机器路径在写入 `report.json` 前已脱敏）；`source` 与 `m0b.source` 只用相对标签；`data/` 每次全量清空重建，连续两次 `npm run refresh` 的产物逐字节一致。
+- **刷新校验**：`refresh` 校验 audit 根存在、`reports/m0a/m0a-results.json` 存在、`M0A-REPORT.md` 存在、`typora-baseline.json` 存在且含 `commit`；M0a JSON 非法、`schemaVersion !== "m0a-static-1"`、`games` 不是 4 款、关键字段缺失或口径常量不符均明确中文报错并非零退出。扩展 JSON 存在但非法时同样明确报错并非零退出。
+- **构建校验**：`build` 校验 `data/report.json` 存在且为合法对象（含 `schemaVersion`）；除 `m0a.raw` 外，还递归校验 `m0b.raw`、`m0b.source`、`m0b.games` 以及 `experiments[].artifacts` / `artifactSources[].raw` / `images` / `raw` 中所有 `data/` 开头的相对指针：不得含 `\`、盘符、前导 `/` 或 `..` 路径段，且去 `?v=` 后的文件必须存在于 `site/` 下，缺失或越界即报错。`data/` 到 `site/data/` 的复制使用 `cpSync(..., { recursive: true })`，完整保留深层目录与 PNG/JPG 二进制。缺少 `index.html` / `app.css` / `app.js`（看板 UI 未就位时）仅告警跳过。
+- **测试**：`npm test`（`node --test`）除原有 `refresh` / `build` / `skeleton` / `source-scan` 测试外，新增 `test/multi-report.test.mjs` 覆盖：① 临时目录带 M0b/M1 报告与真实小 PNG 的完整刷新（字段提取、Top 形态排序、L1/L2/L3 占比、raw 副本与 LF 规范化、PNG 原始字节与 `?v=` = sha256 前 10 位、连续两次运行字节一致、`buildSite` 后 `site/` 深路径文件存在）；② 部分缺失（仅 1 款 M0b JSON、仅 M1 MD）时对应实验项 `status: "pending"` 且 summary 含「未运行/待实测」；③ mountIR / divergences / four-blocks 独立存在时接入、缺失时跳过；④ 纯 M0a 临时 audit 根与当前真实 `../audit` 的向后兼容（若真实 `../audit` 含额外报告，向后兼容断言在纯 M0a 临时副本上执行，不要求真实目录永远不变）；⑤ build 对新 raw 指针缺失或越界的报错。

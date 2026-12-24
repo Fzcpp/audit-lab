@@ -91,17 +91,28 @@
       "id": "M0b",
       "name": "干净基线重测与自有 harness 奠基",
       "status": "pending",
-      "summary": "在锁定基线上以干净窗重测四块切屏与滚动账本，建成 audit 自有 harness、GL 计数包装器、IR metrics 适配器与像素/盒/DOM 对拍器；用运行时采样验证 M0a 静态预判。",
+      "summary": "在锁定基线上以干净窗重测四块切屏与滚动账本，建成 audit 自有 harness、GL 计数包装器、IR metrics 适配器与像素/盒/DOM 对拍器；用运行时采样验证 M0a 静态预判。 证据进度：对应已接入实验的实测数据文件已到位。",
       "gateTarget": "干净窗全项 windowValid=true；新鲜 bundle sha256 与页内回读 100% 核验；负例有牙 100% 拒绝；GL 包装器开/关停稳 delta>4=0 且 maxDelta≤2；kernel_step/measureText 包装计数与预期精确一致；冻结 M1 原型组件集与单槽 ≤0.05ms 批处理计时方法。",
-      "gateSource": "audit/docs/06-QUALITY-GATES-AND-MILESTONES.md §8"
+      "gateSource": "audit/docs/06-QUALITY-GATES-AND-MILESTONES.md §8",
+      "evidenceStatus": "measured",
+      "experimentIds": [
+        "m0b-runtime-sampling"
+      ],
+      "evidenceSummary": "对应已接入实验的实测数据文件已到位；阶段 status 保持 pending，待统一硬门全部验收后再改为 done（未运行/待实测子项见 experiments）。"
     },
     {
       "id": "M1",
       "name": "显式 mountIR API 原型",
       "status": "pending",
-      "summary": "在靶子页通过显式 mountIR API 挂载 IR 组件原型，验证保留态实例合批与槽位 L1 更新，完成 DPR=1/2 双测与对原版 Chrome 对拍。",
+      "summary": "在靶子页通过显式 mountIR API 挂载 IR 组件原型，验证保留态实例合批与槽位 L1 更新，完成 DPR=1/2 双测与对原版 Chrome 对拍。 证据进度：部分实测证据到位，仍有子项未运行/待实测。",
       "gateTarget": "冷挂载峰值 frameMs ≤20ms；DPR=1/2 双测；定宽数值 HUD 槽 L1 更新 kernel_step=0、measureText=0、单槽 JS ≤0.05ms；盒 ≤0.5px、paint ≤0.5%、blob ≤16、inkMass ≤0.15、ink ≤0.5（golden 仅来自原版 Chrome）；内部两臂停稳 delta>4=0 / maxDelta≤2；真实 GL draw 对战无实时 backdrop ≤40、2 个实时 backdrop ≤120、卡组滚动预烘 ≤45 / 实时 ≤100；卡组滚动 CPU drawMs 均值 实时 ≤2.2ms / 预烘 ≤1.0ms（同报 gpuMs 与帧间隔 p95）。",
-      "gateSource": "audit/docs/06-QUALITY-GATES-AND-MILESTONES.md §2.3、§8"
+      "gateSource": "audit/docs/06-QUALITY-GATES-AND-MILESTONES.md §2.3、§8",
+      "evidenceStatus": "partial",
+      "experimentIds": [
+        "m1-batch-prototype",
+        "m1-mountir-prototype"
+      ],
+      "evidenceSummary": "部分实测证据到位，仍有子项未运行/待实测；阶段 status 保持 pending，待统一硬门全部验收后再改为 done（未运行/待实测子项见 experiments）。"
     },
     {
       "id": "M2",
@@ -12100,5 +12111,1149 @@
       "json": "data/raw/m0a-results.json?v=4c6826c74b"
     }
   },
-  "experiments": []
+  "m0b": {
+    "evidenceStatus": "measured",
+    "status": "prototype-measured",
+    "summary": "两款游戏 M0b 运行时 DOM 采样 JSON 齐备（实测计数 + L1/L2/L3【估算】归类）；步骤通过 33/33，M0b 干净窗四块与计时硬门仍需结合基线报告判定。",
+    "source": {
+      "rootLabel": "../audit/reports/m0b",
+      "files": [
+        {
+          "rel": "../audit/reports/m0b/runtime-clash-royale.json",
+          "sha256": "57d6a8d73f20fd8313c4c8b08baec4eb165b35bf0568e71d852d9e4319533a35",
+          "raw": "data/raw/m0b/runtime-clash-royale.json?v=57d6a8d73f"
+        },
+        {
+          "rel": "../audit/reports/m0b/runtime-boxhead.json",
+          "sha256": "69faf5798889af999c09ff1f0b4a560a6fd709e5f328ddb2607484b0993d10c3",
+          "raw": "data/raw/m0b/runtime-boxhead.json?v=69faf57988"
+        },
+        {
+          "rel": "../audit/reports/m0b/M0B-RUNTIME-REPORT.md",
+          "sha256": "4abbaa4f4fa4c49b3e416e9db5ea906f3237a6f5a20d7e260905ca920f2fa804",
+          "raw": "data/raw/m0b/M0B-RUNTIME-REPORT.md?v=4abbaa4f4f"
+        }
+      ]
+    },
+    "raw": {
+      "clashRoyale": "data/raw/m0b/runtime-clash-royale.json?v=57d6a8d73f",
+      "boxhead": "data/raw/m0b/runtime-boxhead.json?v=69faf57988",
+      "md": "data/raw/m0b/M0B-RUNTIME-REPORT.md?v=4abbaa4f4f"
+    },
+    "games": {
+      "clash-royale": {
+        "gameId": "clash-royale",
+        "schemaVersion": "m0b-runtime-report/1",
+        "status": "prototype-measured",
+        "evidenceStatus": "measured",
+        "summary": "clash-royale 运行时采样：步骤 18/18 通过（flowOk=true）；DOM 写调用 18416 次、实际变更 2053 次（变化率 11.15%）；innerHTML 模板形态覆盖（写次数占比）componentMatched=89.84%、anyTemplateMatched=90.38%；L1/L2/L3 调用占比【估算】56.74% / 43.25% / 0.01%；dataQualityOk=true，pageerror=0，console error=0（非计时采样，不含 frameMs/GPU 门判定）。",
+        "raw": "data/raw/m0b/runtime-clash-royale.json?v=57d6a8d73f",
+        "metrics": {
+          "stepsTotal": 18,
+          "stepsPassed": 18,
+          "stepsCompletionRate": 1,
+          "domWriteCalls": 18416,
+          "domWriteChanged": 2053,
+          "domWriteChangeRate": 0.11147914856646395,
+          "innerHtmlCalls": 364,
+          "innerHtmlChanged": 328,
+          "componentMatchedWriteShare": 0.898352,
+          "anyTemplateMatchedWriteShare": 0.903846,
+          "l1CallShare": 0.567387,
+          "l2CallShare": 0.432504,
+          "l3CallShare": 0.000109
+        },
+        "sampling": {
+          "stepsTotal": 18,
+          "stepsPassed": 18,
+          "stepsCompletionRate": 1,
+          "failedSteps": [],
+          "flowOk": true,
+          "flowError": null,
+          "durationMs": 26107,
+          "viewport": "390x844",
+          "devicePixelRatio": 1
+        },
+        "domWrites": {
+          "calls": 18416,
+          "changed": 2053,
+          "unchanged": 16363,
+          "changeRate": 0.11147914856646395,
+          "source": "tierEstimate.totals"
+        },
+        "innerHtml": {
+          "calls": 364,
+          "changed": 328,
+          "unchanged": 36,
+          "empty": 35,
+          "truncated": 0
+        },
+        "insertAdjacentHtml": {
+          "calls": 0,
+          "changed": 0,
+          "unchanged": 0,
+          "empty": 0,
+          "truncated": 0
+        },
+        "writesByApi": {
+          "innerHTML": {
+            "calls": 364,
+            "changed": 328
+          },
+          "insertAdjacentHTML": {
+            "calls": 0,
+            "changed": 0
+          },
+          "createElement": {
+            "calls": 357,
+            "changed": null
+          },
+          "createElementNS": {
+            "calls": 0,
+            "changed": null
+          },
+          "appendChild": {
+            "calls": 316,
+            "changed": 316
+          },
+          "insertBefore": {
+            "calls": 0,
+            "changed": 0
+          },
+          "removeChild": {
+            "calls": 0,
+            "changed": 0
+          },
+          "replaceChildren": {
+            "calls": 0,
+            "changed": 0
+          },
+          "textContent": {
+            "calls": 3140,
+            "changed": 67
+          },
+          "style.setProperty": {
+            "calls": 7309,
+            "changed": 650
+          },
+          "setAttribute": {
+            "calls": 231,
+            "changed": 209
+          },
+          "removeAttribute": {
+            "calls": 0,
+            "changed": 0
+          },
+          "classList": {
+            "calls": 6699,
+            "changed": 126
+          }
+        },
+        "mutationObserver": {
+          "records": 4791,
+          "addedNodes": 3552,
+          "removedNodes": 3481,
+          "addedElements": 361,
+          "removedElements": 301,
+          "addedTexts": 3191,
+          "removedTexts": 3180,
+          "attrMutations": 1292,
+          "charDataMutations": 0,
+          "bucketPushed": 375,
+          "bucketOverwritten": 0
+        },
+        "attribution": {
+          "totals": {
+            "capturedMarkupWrites": 364,
+            "parseableWrites": 329,
+            "unparseableWrites": 35,
+            "parsedElementNodes": 1901,
+            "parseableWriteShare": 0.903846,
+            "unparseableWriteShare": 0.096154
+          },
+          "ringCoverage": {
+            "markupRecordsInRing": 364,
+            "totalMarkupCalls": 364,
+            "ringCapacity": 20000,
+            "ringOverwritten": 0,
+            "capturedAllMarkupCalls": true
+          },
+          "coverage": {
+            "exactComponent": {
+              "writes": 114,
+              "nodes": 228,
+              "writeShare": 0.313187,
+              "nodeShare": 0.119937
+            },
+            "componentMatched": {
+              "writes": 327,
+              "nodes": 1877,
+              "writeShare": 0.898352,
+              "nodeShare": 0.987375
+            },
+            "anyTemplateMatched": {
+              "writes": 329,
+              "nodes": 1901,
+              "writeShare": 0.903846,
+              "nodeShare": 1
+            },
+            "unmatched": {
+              "writes": 0,
+              "nodes": 0,
+              "writeShare": 0,
+              "nodeShare": 0
+            },
+            "unparseable": {
+              "writes": 35,
+              "writeShare": 0.096154
+            }
+          },
+          "tierCounts": {
+            "exactComponent": {
+              "writes": 114,
+              "nodes": 228,
+              "writeShareOfCaptured": 0.313187,
+              "nodeShareOfParsed": 0.119937
+            },
+            "componentExtension": {
+              "writes": 213,
+              "nodes": 1649,
+              "writeShareOfCaptured": 0.585165,
+              "nodeShareOfParsed": 0.867438
+            },
+            "exactTag": {
+              "writes": 0,
+              "nodes": 0,
+              "writeShareOfCaptured": 0,
+              "nodeShareOfParsed": 0
+            },
+            "tagExtension": {
+              "writes": 2,
+              "nodes": 24,
+              "writeShareOfCaptured": 0.005495,
+              "nodeShareOfParsed": 0.012625
+            },
+            "unmatched": {
+              "writes": 0,
+              "nodes": 0,
+              "writeShareOfCaptured": 0,
+              "nodeShareOfParsed": 0
+            }
+          },
+          "unparseableByReason": {
+            "emptyClear": 35,
+            "textOnly": 0,
+            "truncated": 0,
+            "textOmitted": 0,
+            "parseError": 0,
+            "invalidTextType": 0,
+            "invalidRecord": 0
+          },
+          "topShapes": [
+            {
+              "rank": 1,
+              "componentShapeKey": "cs_ec999e5b7e0e08af",
+              "signature": "root(span.cost(),span.rarity(),span.art(img()),span.lvl(),span.name())",
+              "elementCount": 6,
+              "instances": 192,
+              "nodes": 1152,
+              "nodeShareOfParsed": 0.6059968437664387,
+              "matchedTemplateSourceIds": [
+                {
+                  "key": "src/main.ts:441:19",
+                  "count": 192
+                }
+              ]
+            },
+            {
+              "rank": 2,
+              "componentShapeKey": "cs_75a223f5a46de099",
+              "signature": "root(div.detail-hero(div.detail-art(img()),div.detail-meta(span.detail-rarity(),div.detail-name(h3(),i()),span.detail-kind())),p.detail-desc(),div.detail-stats(div.detail-stat(span(),b()),div.detail-stat(span(),b()),div.detail-stat(span(),b…",
+              "elementCount": 35,
+              "instances": 11,
+              "nodes": 385,
+              "nodeShareOfParsed": 0.20252498684902684,
+              "matchedTemplateSourceIds": [
+                {
+                  "key": "src/main.ts:363:10",
+                  "count": 11
+                }
+              ]
+            },
+            {
+              "rank": 3,
+              "componentShapeKey": "cs_77d3b0bbad067c57",
+              "signature": "root(img(),i())",
+              "elementCount": 2,
+              "instances": 79,
+              "nodes": 158,
+              "nodeShareOfParsed": 0.08311415044713309,
+              "matchedTemplateSourceIds": [
+                {
+                  "key": "src/main.ts:212:22",
+                  "count": 79
+                }
+              ]
+            },
+            {
+              "rank": 4,
+              "componentShapeKey": "cs_055327141c890956",
+              "signature": "root(b(),small())",
+              "elementCount": 2,
+              "instances": 35,
+              "nodes": 70,
+              "nodeShareOfParsed": 0.03682272488164124,
+              "matchedTemplateSourceIds": [
+                {
+                  "key": "src/main.ts:303:21",
+                  "count": 35
+                }
+              ]
+            },
+            {
+              "rank": 5,
+              "componentShapeKey": "cs_ec69c9a88abf995b",
+              "signature": "root(div.detail-hero(div.detail-art(img()),div.detail-meta(span.detail-rarity(),div.detail-name(h3(),i()),span.detail-kind())),p.detail-desc(),div.detail-stats(div.detail-stat(span(),b()),div.detail-stat(span(),b()),div.detail-stat(span(),b…",
+              "elementCount": 32,
+              "instances": 2,
+              "nodes": 64,
+              "nodeShareOfParsed": 0.033666491320357705,
+              "matchedTemplateSourceIds": [
+                {
+                  "key": "src/main.ts:363:10",
+                  "count": 2
+                }
+              ]
+            }
+          ],
+          "topConcentration": {
+            "top1NodeShare": 0.6059968437664387,
+            "top5NodeShare": 0.9621251972645976,
+            "top10NodeShare": 1
+          }
+        },
+        "tierEstimate": {
+          "label": "【估算】",
+          "scopeNote": "Runtime tier classification is an engineering estimate derived from captured calls and M0a template matching; it is not a measured IR/L1 execution result.",
+          "totals": {
+            "wrappedCalls": 18416,
+            "wrappedChanged": 2053,
+            "classifiedCalls": 18416,
+            "classifiedChanged": 2053,
+            "l1Calls": 10449,
+            "l2Calls": 7965,
+            "l3Calls": 2,
+            "l1Changed": 717,
+            "l2Changed": 1334,
+            "l3Changed": 2
+          },
+          "tiers": {
+            "L1": {
+              "calls": 10449,
+              "changed": 717,
+              "shareOfCalls": 0.567387,
+              "shareOfChanged": 0.349245
+            },
+            "L2": {
+              "calls": 7965,
+              "changed": 1334,
+              "shareOfCalls": 0.432504,
+              "shareOfChanged": 0.649781
+            },
+            "L3": {
+              "calls": 2,
+              "changed": 2,
+              "shareOfCalls": 0.000109,
+              "shareOfChanged": 0.000974
+            }
+          },
+          "unclassified": {
+            "calls": 0,
+            "changed": 0
+          },
+          "conservation": {
+            "callsConserved": true,
+            "changedConserved": true
+          }
+        },
+        "health": {
+          "pageErrorCount": 0,
+          "consoleErrorCount": 0,
+          "dataQualityOk": true,
+          "consistency": {
+            "ringCapturedAllMarkupCalls": true,
+            "markupSamplesMatchCounterCalls": true,
+            "attributionTierWritesConserved": true,
+            "attributionTierNodesConserved": true,
+            "tierCallsConserved": true,
+            "tierChangedConserved": true,
+            "observerActive": true
+          }
+        },
+        "caveats": [
+          "单次运行、单 viewport 390x844 DPR=1、headless Chrome；非 60s 完整 14 轨迹采样。",
+          "采样不涉及正式计时：不含 frameMs / FPS / wallToSettled / GPU 时延，不存在 windowValid 计时窗判定。",
+          "innerHTML/insertAdjacentHTML 写入保留在页内 ring（上限 20000 条、单串上限 65536 字符、文本预算 32M 字符），超出部分只计包装器计数器并标注 truncated/textOmitted。",
+          "el.style.<prop> = 命名属性赋值、el.hidden = 与直接改 className 属性反射不经 setProperty/setAttribute 包装器，只由 MutationObserver 的属性变更计数反映；MutationObserver 可能漏掉观察器挂载前的初始解析 DOM 构建。",
+          "textContent/classList/style.setProperty/setAttribute 按目标或属性名聚合，超 120 个 key 归入 __other__，仍计入层级总数守恒。",
+          "rAF 分桶（rafBuckets）由探针在 MutationObserver/写入待刷时调用 requestAnimationFrame 触发，可能把多个游戏 rAF 帧合并进同一桶；逐帧均值以总调用数除以按源码每帧 10 次 --p 反推的游戏帧数（inferredGameFramesFromTenPWrites）为准，不把桶数当帧数。",
+          "M0a 模板索引来自 audit/reports/m0a/m0a-results.json 的 topTemplates（clash-royale 11/11、boxhead 24/24 完整）；形态匹配只比较拓扑与静态 class，不证明计算样式/布局/像素等价。",
+          "L1/L2/L3 归类为基于来源栈与 API 语义的【估算】，不是 IR 实现运行结果；M1 需用显式 mountIR 原型实测 kernel_step/measureText/单槽耗时与盒/像素门。",
+          "原版站点构建：games/<id>/site 为只读输入，未改游戏源码、未注入 typora 兼容层。",
+          "本文件只记录原版站点构建上的运行时 DOM 写入采样与 M0a 模板覆盖复核，不是计时 benchmark。",
+          "未测 frameMs / FPS / GPU 时延，不含 windowValid 计时窗口，也不构成 M1/M2 性能达标结论。",
+          "所有 L1/L2/L3 档位归类均为【估算】，不能替代 M1 mountIR 原型实测或 M2 opt-in 行为对拍。"
+        ]
+      },
+      "boxhead": {
+        "gameId": "boxhead",
+        "schemaVersion": "m0b-runtime-report/1",
+        "status": "prototype-measured",
+        "evidenceStatus": "measured",
+        "summary": "boxhead 运行时采样：步骤 15/15 通过（flowOk=true）；DOM 写调用 738 次、实际变更 646 次（变化率 87.53%）；innerHTML 模板形态覆盖（写次数占比）componentMatched=40.30%、anyTemplateMatched=40.30%；L1/L2/L3 调用占比【估算】9.35% / 88.75% / 1.90%；dataQualityOk=true，pageerror=0，console error=2（非计时采样，不含 frameMs/GPU 门判定）。",
+        "raw": "data/raw/m0b/runtime-boxhead.json?v=69faf57988",
+        "metrics": {
+          "stepsTotal": 15,
+          "stepsPassed": 15,
+          "stepsCompletionRate": 1,
+          "domWriteCalls": 738,
+          "domWriteChanged": 646,
+          "domWriteChangeRate": 0.8753387533875339,
+          "innerHtmlCalls": 134,
+          "innerHtmlChanged": 130,
+          "componentMatchedWriteShare": 0.402985,
+          "anyTemplateMatchedWriteShare": 0.402985,
+          "l1CallShare": 0.093496,
+          "l2CallShare": 0.887534,
+          "l3CallShare": 0.01897
+        },
+        "sampling": {
+          "stepsTotal": 15,
+          "stepsPassed": 15,
+          "stepsCompletionRate": 1,
+          "failedSteps": [],
+          "flowOk": true,
+          "flowError": null,
+          "durationMs": 19361,
+          "viewport": "390x844",
+          "devicePixelRatio": 1
+        },
+        "domWrites": {
+          "calls": 738,
+          "changed": 646,
+          "unchanged": 92,
+          "changeRate": 0.8753387533875339,
+          "source": "tierEstimate.totals"
+        },
+        "innerHtml": {
+          "calls": 134,
+          "changed": 130,
+          "unchanged": 4,
+          "empty": 10,
+          "truncated": 0
+        },
+        "insertAdjacentHtml": {
+          "calls": 0,
+          "changed": 0,
+          "unchanged": 0,
+          "empty": 0,
+          "truncated": 0
+        },
+        "writesByApi": {
+          "innerHTML": {
+            "calls": 134,
+            "changed": 130
+          },
+          "insertAdjacentHTML": {
+            "calls": 0,
+            "changed": 0
+          },
+          "createElement": {
+            "calls": 230,
+            "changed": null
+          },
+          "createElementNS": {
+            "calls": 0,
+            "changed": null
+          },
+          "appendChild": {
+            "calls": 145,
+            "changed": 145
+          },
+          "insertBefore": {
+            "calls": 18,
+            "changed": 18
+          },
+          "removeChild": {
+            "calls": 0,
+            "changed": 0
+          },
+          "replaceChildren": {
+            "calls": 0,
+            "changed": 0
+          },
+          "textContent": {
+            "calls": 58,
+            "changed": 38
+          },
+          "style.setProperty": {
+            "calls": 11,
+            "changed": 5
+          },
+          "setAttribute": {
+            "calls": 60,
+            "changed": 58
+          },
+          "removeAttribute": {
+            "calls": 0,
+            "changed": 0
+          },
+          "classList": {
+            "calls": 82,
+            "changed": 22
+          }
+        },
+        "mutationObserver": {
+          "records": 298,
+          "addedNodes": 79,
+          "removedNodes": 42,
+          "addedElements": 35,
+          "removedElements": 7,
+          "addedTexts": 44,
+          "removedTexts": 35,
+          "attrMutations": 225,
+          "charDataMutations": 2,
+          "bucketPushed": 116,
+          "bucketOverwritten": 0
+        },
+        "attribution": {
+          "totals": {
+            "capturedMarkupWrites": 134,
+            "parseableWrites": 54,
+            "unparseableWrites": 80,
+            "parsedElementNodes": 160,
+            "parseableWriteShare": 0.402985,
+            "unparseableWriteShare": 0.597015
+          },
+          "ringCoverage": {
+            "markupRecordsInRing": 134,
+            "totalMarkupCalls": 134,
+            "ringCapacity": 20000,
+            "ringOverwritten": 0,
+            "capturedAllMarkupCalls": true
+          },
+          "coverage": {
+            "exactComponent": {
+              "writes": 47,
+              "nodes": 128,
+              "writeShare": 0.350746,
+              "nodeShare": 0.8
+            },
+            "componentMatched": {
+              "writes": 54,
+              "nodes": 160,
+              "writeShare": 0.402985,
+              "nodeShare": 1
+            },
+            "anyTemplateMatched": {
+              "writes": 54,
+              "nodes": 160,
+              "writeShare": 0.402985,
+              "nodeShare": 1
+            },
+            "unmatched": {
+              "writes": 0,
+              "nodes": 0,
+              "writeShare": 0,
+              "nodeShare": 0
+            },
+            "unparseable": {
+              "writes": 80,
+              "writeShare": 0.597015
+            }
+          },
+          "tierCounts": {
+            "exactComponent": {
+              "writes": 47,
+              "nodes": 128,
+              "writeShareOfCaptured": 0.350746,
+              "nodeShareOfParsed": 0.8
+            },
+            "componentExtension": {
+              "writes": 7,
+              "nodes": 32,
+              "writeShareOfCaptured": 0.052239,
+              "nodeShareOfParsed": 0.2
+            },
+            "exactTag": {
+              "writes": 0,
+              "nodes": 0,
+              "writeShareOfCaptured": 0,
+              "nodeShareOfParsed": 0
+            },
+            "tagExtension": {
+              "writes": 0,
+              "nodes": 0,
+              "writeShareOfCaptured": 0,
+              "nodeShareOfParsed": 0
+            },
+            "unmatched": {
+              "writes": 0,
+              "nodes": 0,
+              "writeShareOfCaptured": 0,
+              "nodeShareOfParsed": 0
+            }
+          },
+          "unparseableByReason": {
+            "emptyClear": 10,
+            "textOnly": 70,
+            "truncated": 0,
+            "textOmitted": 0,
+            "parseError": 0,
+            "invalidTextType": 0,
+            "invalidRecord": 0
+          },
+          "topShapes": [
+            {
+              "rank": 1,
+              "componentShapeKey": "cs_5626e810e2e90cc1",
+              "signature": "root(span.no(),span.nm())",
+              "elementCount": 2,
+              "instances": 18,
+              "nodes": 36,
+              "nodeShareOfParsed": 0.225,
+              "matchedTemplateSourceIds": [
+                {
+                  "key": "ui/menu.js:94:9",
+                  "count": 18
+                }
+              ]
+            },
+            {
+              "rank": 2,
+              "componentShapeKey": "cs_103e38cd43cfd6ff",
+              "signature": "root(span.k(),span.n(),span.a())",
+              "elementCount": 3,
+              "instances": 10,
+              "nodes": 30,
+              "nodeShareOfParsed": 0.1875,
+              "matchedTemplateSourceIds": [
+                {
+                  "key": "ui/hud.js:98:40",
+                  "count": 10
+                }
+              ]
+            },
+            {
+              "rank": 3,
+              "componentShapeKey": "cs_efdbdd7fff9683c1",
+              "signature": "root(span.tag(),img(),span.nm())",
+              "elementCount": 3,
+              "instances": 8,
+              "nodes": 24,
+              "nodeShareOfParsed": 0.15,
+              "matchedTemplateSourceIds": [
+                {
+                  "key": "ui/menu.js:73:9",
+                  "count": 8
+                }
+              ]
+            },
+            {
+              "rank": 4,
+              "componentShapeKey": "cs_a94a757abeb8c19f",
+              "signature": "root(span(kbd(),kbd(),kbd(),kbd()),span(),span(kbd(),kbd()),span(kbd(),kbd(),kbd()),span(kbd(),kbd()),span(),span(kbd()))",
+              "elementCount": 19,
+              "instances": 1,
+              "nodes": 19,
+              "nodeShareOfParsed": 0.11875,
+              "matchedTemplateSourceIds": [
+                {
+                  "key": "ui/hud.js:347:14",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "rank": 5,
+              "componentShapeKey": "cs_7a6bc1da9c8c4b9b",
+              "signature": "root(svg(path(),path(),path(),path(),path(),path(),path(),path()))",
+              "elementCount": 9,
+              "instances": 2,
+              "nodes": 18,
+              "nodeShareOfParsed": 0.1125,
+              "matchedTemplateSourceIds": [
+                {
+                  "key": "ui/core.js:124:12",
+                  "count": 2
+                }
+              ]
+            }
+          ],
+          "topConcentration": {
+            "top1NodeShare": 0.225,
+            "top5NodeShare": 0.79375,
+            "top10NodeShare": 0.99375
+          }
+        },
+        "tierEstimate": {
+          "label": "【估算】",
+          "scopeNote": "Runtime tier classification is an engineering estimate derived from captured calls and M0a template matching; it is not a measured IR/L1 execution result.",
+          "totals": {
+            "wrappedCalls": 738,
+            "wrappedChanged": 646,
+            "classifiedCalls": 738,
+            "classifiedChanged": 646,
+            "l1Calls": 69,
+            "l2Calls": 655,
+            "l3Calls": 14,
+            "l1Changed": 43,
+            "l2Changed": 589,
+            "l3Changed": 14
+          },
+          "tiers": {
+            "L1": {
+              "calls": 69,
+              "changed": 43,
+              "shareOfCalls": 0.093496,
+              "shareOfChanged": 0.066563
+            },
+            "L2": {
+              "calls": 655,
+              "changed": 589,
+              "shareOfCalls": 0.887534,
+              "shareOfChanged": 0.911765
+            },
+            "L3": {
+              "calls": 14,
+              "changed": 14,
+              "shareOfCalls": 0.01897,
+              "shareOfChanged": 0.021672
+            }
+          },
+          "unclassified": {
+            "calls": 0,
+            "changed": 0
+          },
+          "conservation": {
+            "callsConserved": true,
+            "changedConserved": true
+          }
+        },
+        "health": {
+          "pageErrorCount": 0,
+          "consoleErrorCount": 2,
+          "dataQualityOk": true,
+          "consistency": {
+            "ringCapturedAllMarkupCalls": true,
+            "markupSamplesMatchCounterCalls": true,
+            "attributionTierWritesConserved": true,
+            "attributionTierNodesConserved": true,
+            "tierCallsConserved": true,
+            "tierChangedConserved": true,
+            "observerActive": true
+          }
+        },
+        "caveats": [
+          "单次运行、单 viewport 390x844 DPR=1、headless Chrome；非 60s 完整 14 轨迹采样。",
+          "采样不涉及正式计时：不含 frameMs / FPS / wallToSettled / GPU 时延，不存在 windowValid 计时窗判定。",
+          "innerHTML/insertAdjacentHTML 写入保留在页内 ring（上限 20000 条、单串上限 65536 字符、文本预算 32M 字符），超出部分只计包装器计数器并标注 truncated/textOmitted。",
+          "el.style.<prop> = 命名属性赋值、el.hidden = 与直接改 className 属性反射不经 setProperty/setAttribute 包装器，只由 MutationObserver 的属性变更计数反映；MutationObserver 可能漏掉观察器挂载前的初始解析 DOM 构建。",
+          "textContent/classList/style.setProperty/setAttribute 按目标或属性名聚合，超 120 个 key 归入 __other__，仍计入层级总数守恒。",
+          "rAF 分桶（rafBuckets）由探针在 MutationObserver/写入待刷时调用 requestAnimationFrame 触发，可能把多个游戏 rAF 帧合并进同一桶；逐帧均值以总调用数除以按源码每帧 10 次 --p 反推的游戏帧数（inferredGameFramesFromTenPWrites）为准，不把桶数当帧数。",
+          "M0a 模板索引来自 audit/reports/m0a/m0a-results.json 的 topTemplates（clash-royale 11/11、boxhead 24/24 完整）；形态匹配只比较拓扑与静态 class，不证明计算样式/布局/像素等价。",
+          "L1/L2/L3 归类为基于来源栈与 API 语义的【估算】，不是 IR 实现运行结果；M1 需用显式 mountIR 原型实测 kernel_step/measureText/单槽耗时与盒/像素门。",
+          "原版站点构建：games/<id>/site 为只读输入，未改游戏源码、未注入 typora 兼容层。",
+          "本文件只记录原版站点构建上的运行时 DOM 写入采样与 M0a 模板覆盖复核，不是计时 benchmark。",
+          "未测 frameMs / FPS / GPU 时延，不含 windowValid 计时窗口，也不构成 M1/M2 性能达标结论。",
+          "所有 L1/L2/L3 档位归类均为【估算】，不能替代 M1 mountIR 原型实测或 M2 opt-in 行为对拍。"
+        ]
+      }
+    },
+    "aggregate": {
+      "expectedGames": 2,
+      "measuredGames": 2,
+      "stepsTotal": 33,
+      "stepsPassed": 33,
+      "stepsCompletionRate": 1,
+      "domWriteCalls": 19154,
+      "domWriteChanged": 2699,
+      "domWriteChangeRate": 0.14091051477498173,
+      "dataQualityOkCount": 2
+    },
+    "caveats": [
+      "单次运行、单 viewport 390x844 DPR=1、headless Chrome；非 60s 完整 14 轨迹采样。",
+      "采样不涉及正式计时：不含 frameMs / FPS / wallToSettled / GPU 时延，不存在 windowValid 计时窗判定。",
+      "innerHTML/insertAdjacentHTML 写入保留在页内 ring（上限 20000 条、单串上限 65536 字符、文本预算 32M 字符），超出部分只计包装器计数器并标注 truncated/textOmitted。",
+      "el.style.<prop> = 命名属性赋值、el.hidden = 与直接改 className 属性反射不经 setProperty/setAttribute 包装器，只由 MutationObserver 的属性变更计数反映；MutationObserver 可能漏掉观察器挂载前的初始解析 DOM 构建。",
+      "textContent/classList/style.setProperty/setAttribute 按目标或属性名聚合，超 120 个 key 归入 __other__，仍计入层级总数守恒。",
+      "rAF 分桶（rafBuckets）由探针在 MutationObserver/写入待刷时调用 requestAnimationFrame 触发，可能把多个游戏 rAF 帧合并进同一桶；逐帧均值以总调用数除以按源码每帧 10 次 --p 反推的游戏帧数（inferredGameFramesFromTenPWrites）为准，不把桶数当帧数。",
+      "M0a 模板索引来自 audit/reports/m0a/m0a-results.json 的 topTemplates（clash-royale 11/11、boxhead 24/24 完整）；形态匹配只比较拓扑与静态 class，不证明计算样式/布局/像素等价。",
+      "L1/L2/L3 归类为基于来源栈与 API 语义的【估算】，不是 IR 实现运行结果；M1 需用显式 mountIR 原型实测 kernel_step/measureText/单槽耗时与盒/像素门。",
+      "原版站点构建：games/<id>/site 为只读输入，未改游戏源码、未注入 typora 兼容层。",
+      "本文件只记录原版站点构建上的运行时 DOM 写入采样与 M0a 模板覆盖复核，不是计时 benchmark。",
+      "未测 frameMs / FPS / GPU 时延，不含 windowValid 计时窗口，也不构成 M1/M2 性能达标结论。",
+      "所有 L1/L2/L3 档位归类均为【估算】，不能替代 M1 mountIR 原型实测或 M2 opt-in 行为对拍。"
+    ]
+  },
+  "experiments": [
+    {
+      "id": "m0b-runtime-sampling",
+      "phase": "M0b",
+      "name": "M0b 运行时 DOM 采样与模板覆盖复核",
+      "status": "prototype-measured",
+      "summary": "M0b 运行时 DOM 采样两款游戏 JSON 齐备（clash-royale 与 boxhead 均已实测）：步骤通过 33/33，DOM 写调用 19154 次 / 实际变更 2699 次；L1/L2/L3 为【估算】，未测计时硬门。",
+      "metrics": {
+        "gamesMeasured": 2,
+        "gamesExpected": 2,
+        "stepsTotal": 33,
+        "stepsPassed": 33,
+        "stepsCompletionRate": 1,
+        "domWriteCalls": 19154,
+        "domWriteChanged": 2699,
+        "domWriteChangeRate": 0.14091051477498173,
+        "perGame": {
+          "clash-royale": {
+            "stepsTotal": 18,
+            "stepsPassed": 18,
+            "stepsCompletionRate": 1,
+            "domWriteCalls": 18416,
+            "domWriteChanged": 2053,
+            "domWriteChangeRate": 0.11147914856646395,
+            "innerHtmlCalls": 364,
+            "innerHtmlChanged": 328,
+            "componentMatchedWriteShare": 0.898352,
+            "anyTemplateMatchedWriteShare": 0.903846,
+            "l1CallShare": 0.567387,
+            "l2CallShare": 0.432504,
+            "l3CallShare": 0.000109
+          },
+          "boxhead": {
+            "stepsTotal": 15,
+            "stepsPassed": 15,
+            "stepsCompletionRate": 1,
+            "domWriteCalls": 738,
+            "domWriteChanged": 646,
+            "domWriteChangeRate": 0.8753387533875339,
+            "innerHtmlCalls": 134,
+            "innerHtmlChanged": 130,
+            "componentMatchedWriteShare": 0.402985,
+            "anyTemplateMatchedWriteShare": 0.402985,
+            "l1CallShare": 0.093496,
+            "l2CallShare": 0.887534,
+            "l3CallShare": 0.01897
+          }
+        }
+      },
+      "artifacts": [
+        "data/raw/m0b/M0B-RUNTIME-REPORT.md?v=4abbaa4f4f",
+        "data/raw/m0b/runtime-boxhead.json?v=69faf57988",
+        "data/raw/m0b/runtime-clash-royale.json?v=57d6a8d73f"
+      ],
+      "caveats": [
+        "单次运行、单 viewport 390x844 DPR=1、headless Chrome；非 60s 完整 14 轨迹采样。",
+        "采样不涉及正式计时：不含 frameMs / FPS / wallToSettled / GPU 时延，不存在 windowValid 计时窗判定。",
+        "innerHTML/insertAdjacentHTML 写入保留在页内 ring（上限 20000 条、单串上限 65536 字符、文本预算 32M 字符），超出部分只计包装器计数器并标注 truncated/textOmitted。",
+        "el.style.<prop> = 命名属性赋值、el.hidden = 与直接改 className 属性反射不经 setProperty/setAttribute 包装器，只由 MutationObserver 的属性变更计数反映；MutationObserver 可能漏掉观察器挂载前的初始解析 DOM 构建。",
+        "textContent/classList/style.setProperty/setAttribute 按目标或属性名聚合，超 120 个 key 归入 __other__，仍计入层级总数守恒。",
+        "rAF 分桶（rafBuckets）由探针在 MutationObserver/写入待刷时调用 requestAnimationFrame 触发，可能把多个游戏 rAF 帧合并进同一桶；逐帧均值以总调用数除以按源码每帧 10 次 --p 反推的游戏帧数（inferredGameFramesFromTenPWrites）为准，不把桶数当帧数。",
+        "M0a 模板索引来自 audit/reports/m0a/m0a-results.json 的 topTemplates（clash-royale 11/11、boxhead 24/24 完整）；形态匹配只比较拓扑与静态 class，不证明计算样式/布局/像素等价。",
+        "L1/L2/L3 归类为基于来源栈与 API 语义的【估算】，不是 IR 实现运行结果；M1 需用显式 mountIR 原型实测 kernel_step/measureText/单槽耗时与盒/像素门。",
+        "原版站点构建：games/<id>/site 为只读输入，未改游戏源码、未注入 typora 兼容层。",
+        "本文件只记录原版站点构建上的运行时 DOM 写入采样与 M0a 模板覆盖复核，不是计时 benchmark。",
+        "未测 frameMs / FPS / GPU 时延，不含 windowValid 计时窗口，也不构成 M1/M2 性能达标结论。",
+        "所有 L1/L2/L3 档位归类均为【估算】，不能替代 M1 mountIR 原型实测或 M2 opt-in 行为对拍。"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/m0b/M0B-RUNTIME-REPORT.md",
+          "sha256": "4abbaa4f4fa4c49b3e416e9db5ea906f3237a6f5a20d7e260905ca920f2fa804",
+          "raw": "data/raw/m0b/M0B-RUNTIME-REPORT.md?v=4abbaa4f4f"
+        },
+        {
+          "sourceRel": "../audit/reports/m0b/runtime-boxhead.json",
+          "sha256": "69faf5798889af999c09ff1f0b4a560a6fd709e5f328ddb2607484b0993d10c3",
+          "raw": "data/raw/m0b/runtime-boxhead.json?v=69faf57988"
+        },
+        {
+          "sourceRel": "../audit/reports/m0b/runtime-clash-royale.json",
+          "sha256": "57d6a8d73f20fd8313c4c8b08baec4eb165b35bf0568e71d852d9e4319533a35",
+          "raw": "data/raw/m0b/runtime-clash-royale.json?v=57d6a8d73f"
+        }
+      ]
+    },
+    {
+      "id": "m1-batch-prototype",
+      "phase": "M1",
+      "name": "M1 批 A WebGL2 实例合批原型实测",
+      "status": "prototype-measured",
+      "summary": "M1 批 A WebGL2 原型实测（夹具）：每帧 draw calls DPR1/DPR2=6/6（目标 ≤10，达标=true）；K=200 均摊 JS 更新 0.1060 ms / 0.1150 ms；DPR1 paintDiffRatio(base)=0.0185%；证据性质为单夹具原型实测，非完整 M1 门禁验收（已附 BATCH-PROTOTYPE-REPORT.md）。",
+      "metrics": {
+        "schemaVersion": 1,
+        "kind": "audit-batch-prototype-report",
+        "updateIterations": 200,
+        "drawCallsPerFrame": {
+          "dpr1": 6,
+          "dpr2": 6,
+          "prototypeTargetMax": 10
+        },
+        "prototypeTargetMet": true,
+        "drawCallsBreakdownDpr1": {
+          "dataDrawCalls": 3,
+          "clipTemplateDraws": 3,
+          "runs": 3
+        },
+        "useProgramPerFrame": 1,
+        "singleUpdateBufferSubData": {
+          "dpr1": {
+            "calls": 7,
+            "bytes": 112
+          },
+          "dpr2": {
+            "calls": 7,
+            "bytes": 112
+          }
+        },
+        "updateLoop": {
+          "dpr1": {
+            "iterations": 200,
+            "totalMs": 21.2,
+            "avgUpdateMs": 0.106,
+            "avgFieldWriteMs": 0.0515,
+            "avgSubmitMs": 0.0545,
+            "avgBufferSubDataCalls": 7,
+            "avgBufferSubDataBytes": 112,
+            "avgChangedBlocks": 7,
+            "avgDrawCalls": 6,
+            "avgClipTemplateDraws": 3,
+            "avgUseProgram": 1,
+            "stateRestored": true
+          },
+          "dpr2": {
+            "iterations": 200,
+            "totalMs": 23,
+            "avgUpdateMs": 0.115,
+            "avgFieldWriteMs": 0.053,
+            "avgSubmitMs": 0.062,
+            "avgBufferSubDataCalls": 7,
+            "avgBufferSubDataBytes": 112,
+            "avgChangedBlocks": 7,
+            "avgDrawCalls": 6,
+            "avgClipTemplateDraws": 3,
+            "avgUseProgram": 1,
+            "stateRestored": true
+          }
+        },
+        "pixelDiff": {
+          "dpr1": {
+            "base": {
+              "width": 390,
+              "height": 844,
+              "totalPixels": 329160,
+              "paintDiffRatio": 0.0001853202090168915,
+              "diffGt4Pixels": 61,
+              "maxDelta": 186,
+              "meanMaxChannelDelta": 0.191390205371248,
+              "pixelmatchCount": 26
+            },
+            "updated": {
+              "width": 390,
+              "height": 844,
+              "totalPixels": 329160,
+              "paintDiffRatio": 0.0001853202090168915,
+              "diffGt4Pixels": 61,
+              "maxDelta": 186,
+              "meanMaxChannelDelta": 0.19140843358852838,
+              "pixelmatchCount": 26
+            }
+          },
+          "dpr2": {
+            "base": {
+              "width": 780,
+              "height": 1688,
+              "totalPixels": 1316640,
+              "paintDiffRatio": 0.00006607728764126868,
+              "diffGt4Pixels": 87,
+              "maxDelta": 166,
+              "meanMaxChannelDelta": 0.1835163750151902,
+              "pixelmatchCount": 53
+            },
+            "updated": {
+              "width": 780,
+              "height": 1688,
+              "totalPixels": 1316640,
+              "paintDiffRatio": 0.00006607728764126868,
+              "diffGt4Pixels": 87,
+              "maxDelta": 166,
+              "meanMaxChannelDelta": 0.1833933345485478,
+              "pixelmatchCount": 53
+            }
+          }
+        },
+        "dpr": {
+          "1": {
+            "dpr": 1,
+            "viewport": "390x844",
+            "dprVerified": true,
+            "glError": null
+          },
+          "2": {
+            "dpr": 2,
+            "viewport": "390x844",
+            "dprVerified": true,
+            "glError": null
+          }
+        },
+        "errors": {
+          "pageErrorsTotal": 0,
+          "consoleErrorsTotal": 0,
+          "failedRequestsTotal": 0,
+          "externalRequestsTotal": 0
+        },
+        "evidenceLabels": {
+          "prototypeMeasured": [
+            "GL draw counts",
+            "bufferSubData ranges/bytes",
+            "update loop JS timing",
+            "DPR canvas backing",
+            "DOM reference pixel diff"
+          ],
+          "estimatedOrInference": [
+            "update loop timing excludes GPU raster/composition and includes instrumentation overhead"
+          ],
+          "unverified": [
+            "full M1 game-mounted gates (40/120/45/100 draws, drawMs means, frameMs <=20ms)",
+            "hardware GPU vs SwiftShader variance",
+            "WeChat real-device WebGL1/B1cpu fallback and RGBA8 f32 reconstruction",
+            "batch A primMode 3 dash ring, four-edge sub-instance split, non-axis-aligned transforms",
+            "batch B texture/glyph path and offscreen pass islands"
+          ]
+        }
+      },
+      "artifacts": [
+        "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=d438902e74",
+        "data/raw/experiments/m1/batch-prototype.json?v=3fe13852ce",
+        "data/raw/experiments/m1/batch-prototype/dpr1/diff-updated.png?v=5d04533a44",
+        "data/raw/experiments/m1/batch-prototype/dpr1/diff.png?v=63004c0ac0",
+        "data/raw/experiments/m1/batch-prototype/dpr1/fixture-updated.png?v=d09c15aa96",
+        "data/raw/experiments/m1/batch-prototype/dpr1/fixture.png?v=1661c69933",
+        "data/raw/experiments/m1/batch-prototype/dpr1/prototype-updated.png?v=ff8371f63e",
+        "data/raw/experiments/m1/batch-prototype/dpr1/prototype.png?v=5cbe6bdf9c",
+        "data/raw/experiments/m1/batch-prototype/dpr2/diff-updated.png?v=37326c7761",
+        "data/raw/experiments/m1/batch-prototype/dpr2/diff.png?v=6813715ff5",
+        "data/raw/experiments/m1/batch-prototype/dpr2/fixture-updated.png?v=03922328ff",
+        "data/raw/experiments/m1/batch-prototype/dpr2/fixture.png?v=9fa8ea4052",
+        "data/raw/experiments/m1/batch-prototype/dpr2/prototype-updated.png?v=0784452694",
+        "data/raw/experiments/m1/batch-prototype/dpr2/prototype.png?v=852a205f4d"
+      ],
+      "caveats": [
+        "update loop timing excludes GPU raster/composition and includes instrumentation overhead",
+        "full M1 game-mounted gates (40/120/45/100 draws, drawMs means, frameMs <=20ms)",
+        "hardware GPU vs SwiftShader variance",
+        "WeChat real-device WebGL1/B1cpu fallback and RGBA8 f32 reconstruction",
+        "batch A primMode 3 dash ring, four-edge sub-instance split, non-axis-aligned transforms",
+        "batch B texture/glyph path and offscreen pass islands",
+        "原型夹具实测不等于真游戏 opt-in 接入验收；M1 完整门禁状态以 phases.M1 与源报告为准"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/m1/BATCH-PROTOTYPE-REPORT.md",
+          "sha256": "d438902e74ac43cb84decf1d33777e3eb8501bf428f262ed540d11b1ad86233a",
+          "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=d438902e74"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype.json",
+          "sha256": "3fe13852ce3750d03ecc099c36c4a4df7b5d85ada1cd1e663ca51baffe9184f4",
+          "raw": "data/raw/experiments/m1/batch-prototype.json?v=3fe13852ce"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr1/diff-updated.png",
+          "sha256": "5d04533a44c0b076bffd020df8e30d80d9e5941d414f416e648e535e4de282f4",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr1/diff-updated.png?v=5d04533a44"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr1/diff.png",
+          "sha256": "63004c0ac0e7cb09725c25e4efba328c6e621e45b3571df949342dd42d6e7baf",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr1/diff.png?v=63004c0ac0"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr1/fixture-updated.png",
+          "sha256": "d09c15aa96a28878b5a157ca227c09f66fecb0da776de50d72a17551ae075828",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr1/fixture-updated.png?v=d09c15aa96"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr1/fixture.png",
+          "sha256": "1661c69933fcf471e29af97fddde3659e878d105d495182168fac66195b33b30",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr1/fixture.png?v=1661c69933"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr1/prototype-updated.png",
+          "sha256": "ff8371f63ed715389be0abf7ac8839279b354946a5c1f9d40109ab9e2ebbbf8f",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr1/prototype-updated.png?v=ff8371f63e"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr1/prototype.png",
+          "sha256": "5cbe6bdf9c1179cd3a6dbf0b95dce8521baf5eeaf8607befa51871c84b1d48c9",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr1/prototype.png?v=5cbe6bdf9c"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr2/diff-updated.png",
+          "sha256": "37326c776163eab761100c3c1900287cd811c2d12b9b48537b71015e2e8fb63c",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr2/diff-updated.png?v=37326c7761"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr2/diff.png",
+          "sha256": "6813715ff5ce29822369ea89c779509baa57356fc8e9f8c4b12ef22f1749ce00",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr2/diff.png?v=6813715ff5"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr2/fixture-updated.png",
+          "sha256": "03922328ff586374feb32e21e6a95a90b53362fb214bd6a546db7d553cdb10c4",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr2/fixture-updated.png?v=03922328ff"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr2/fixture.png",
+          "sha256": "9fa8ea40526a59478745c28c41cad004525c5b2c16bf85edaf5a3242546ad1ab",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr2/fixture.png?v=9fa8ea4052"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr2/prototype-updated.png",
+          "sha256": "0784452694caad82aae1749f7d4998389a4d1ff7cf0946b2e5b158c30b3a4485",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr2/prototype-updated.png?v=0784452694"
+        },
+        {
+          "sourceRel": "../audit/reports/m1/batch-prototype/dpr2/prototype.png",
+          "sha256": "852a205f4d69bc60b06526497d073298ed93dc7d8df7eaa68d311c0f971ef1a7",
+          "raw": "data/raw/experiments/m1/batch-prototype/dpr2/prototype.png?v=852a205f4d"
+        }
+      ],
+      "images": {
+        "reports/m1/batch-prototype/dpr1/diff-updated.png": "data/raw/experiments/m1/batch-prototype/dpr1/diff-updated.png?v=5d04533a44",
+        "reports/m1/batch-prototype/dpr1/diff.png": "data/raw/experiments/m1/batch-prototype/dpr1/diff.png?v=63004c0ac0",
+        "reports/m1/batch-prototype/dpr1/fixture-updated.png": "data/raw/experiments/m1/batch-prototype/dpr1/fixture-updated.png?v=d09c15aa96",
+        "reports/m1/batch-prototype/dpr1/fixture.png": "data/raw/experiments/m1/batch-prototype/dpr1/fixture.png?v=1661c69933",
+        "reports/m1/batch-prototype/dpr1/prototype-updated.png": "data/raw/experiments/m1/batch-prototype/dpr1/prototype-updated.png?v=ff8371f63e",
+        "reports/m1/batch-prototype/dpr1/prototype.png": "data/raw/experiments/m1/batch-prototype/dpr1/prototype.png?v=5cbe6bdf9c",
+        "reports/m1/batch-prototype/dpr2/diff-updated.png": "data/raw/experiments/m1/batch-prototype/dpr2/diff-updated.png?v=37326c7761",
+        "reports/m1/batch-prototype/dpr2/diff.png": "data/raw/experiments/m1/batch-prototype/dpr2/diff.png?v=6813715ff5",
+        "reports/m1/batch-prototype/dpr2/fixture-updated.png": "data/raw/experiments/m1/batch-prototype/dpr2/fixture-updated.png?v=03922328ff",
+        "reports/m1/batch-prototype/dpr2/fixture.png": "data/raw/experiments/m1/batch-prototype/dpr2/fixture.png?v=9fa8ea4052",
+        "reports/m1/batch-prototype/dpr2/prototype-updated.png": "data/raw/experiments/m1/batch-prototype/dpr2/prototype-updated.png?v=0784452694",
+        "reports/m1/batch-prototype/dpr2/prototype.png": "data/raw/experiments/m1/batch-prototype/dpr2/prototype.png?v=852a205f4d"
+      }
+    },
+    {
+      "id": "m1-mountir-prototype",
+      "phase": "M1",
+      "name": "M1 mountIR 显式挂载原型实测",
+      "status": "pending",
+      "summary": "M1 mountIR 显式挂载原型未运行/待实测（缺少 reports/mountir/mountir-results.json）。",
+      "metrics": {},
+      "artifacts": [],
+      "caveats": [
+        "未找到 reports/mountir/mountir-results.json，未运行/待实测"
+      ],
+      "artifactSources": []
+    }
+  ]
 }

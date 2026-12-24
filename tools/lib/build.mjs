@@ -22,21 +22,76 @@ export function rewriteAssetVersions(html, siteDir) {
   return output;
 }
 
-function validateRawPointers(report, siteDir) {
-  const raw = report && report.m0a && report.m0a.raw;
-  if (!raw || typeof raw !== "object") return [];
-  const pointers = [];
-  for (const value of Object.values(raw)) {
-    if (typeof value !== "string" || value.length === 0) continue;
-    const relative = value.split("?")[0];
-    if (relative.startsWith("/") || /^[A-Za-z]:[\\/]/.test(relative) || relative.includes("..")) {
-      throw new Error("report.json 的 raw 指针必须是 data/ 下的相对路径：" + value);
-    }
-    if (!existsSync(path.join(siteDir, relative))) {
-      throw new Error("report.json 的 raw 指针指向不存在的文件：" + value + "；请重新运行 npm run refresh");
-    }
-    pointers.push(value);
+function isRawPointer(value) {
+  return typeof value === "string" && value.startsWith("data/") && !value.startsWith("data/report.json");
+}
+
+function validateOneRawPointer(value, siteDir) {
+  const relative = value.split("?")[0];
+  if (relative.startsWith("/") || relative.includes("\\") || /^[A-Za-z]:[\\/]/.test(relative) || relative.split("/").includes("..")) {
+    throw new Error("report.json 的 raw 指针必须是 data/ 下的相对路径：" + value);
   }
+  if (!existsSync(path.join(siteDir, ...relative.split("/")))) {
+    throw new Error("report.json 的 raw 指针指向不存在的文件：" + value + "；请重新运行 npm run refresh");
+  }
+}
+
+function collectRawPointers(report) {
+  const pointers = [];
+  const seen = new Set();
+  const push = (value) => {
+    if (typeof value !== "string" || value.length === 0) return;
+    if (seen.has(value)) return;
+    seen.add(value);
+    pointers.push(value);
+  };
+
+  const m0aRaw = report && report.m0a && report.m0a.raw;
+  if (m0aRaw && typeof m0aRaw === "object") {
+    for (const value of Object.values(m0aRaw)) {
+      if (typeof value === "string" && value.length > 0) push(value);
+    }
+  }
+
+  const visitRawMap = (node) => {
+    if (typeof node === "string") {
+      if (isRawPointer(node)) push(node);
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach(visitRawMap);
+      return;
+    }
+    if (!node || typeof node !== "object") return;
+    for (const value of Object.values(node)) visitRawMap(value);
+  };
+
+  if (report.m0b && typeof report.m0b === "object") {
+    if (report.m0b.raw) visitRawMap(report.m0b.raw);
+    if (report.m0b.source) visitRawMap(report.m0b.source);
+    if (report.m0b.games) visitRawMap(report.m0b.games);
+  }
+
+  if (Array.isArray(report.experiments)) {
+    for (const item of report.experiments) {
+      if (!item || typeof item !== "object") continue;
+      if (Array.isArray(item.artifacts)) visitRawMap(item.artifacts);
+      if (Array.isArray(item.artifactSources)) {
+        for (const src of item.artifactSources) {
+          if (src && typeof src === "object" && typeof src.raw === "string") push(src.raw);
+        }
+      }
+      if (item.images && typeof item.images === "object") visitRawMap(item.images);
+      if (item.raw && typeof item.raw === "object") visitRawMap(item.raw);
+    }
+  }
+
+  return pointers;
+}
+
+function validateRawPointers(report, siteDir) {
+  const pointers = collectRawPointers(report);
+  for (const value of pointers) validateOneRawPointer(value, siteDir);
   return pointers;
 }
 

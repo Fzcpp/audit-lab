@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { buildReport, validateM0aResults } from "./report.mjs";
+import { buildReport, extendReportWithExtra, validateM0aResults } from "./report.mjs";
+import { collectExtraReports } from "./extra-reports.mjs";
 import { normalizeTextToLf } from "./util.mjs";
 
 export const HELP_TEXT = [
@@ -17,10 +18,18 @@ export const HELP_TEXT = [
   "解析优先级：",
   "  --audit-root > 环境变量 AUDIT_ROOT > 默认 path.resolve(<audit-lab>, \"..\", \"audit\")",
   "",
+  "可选扩展源（存在才接入；缺失时不改变基础输出字节）：",
+  "  reports/m0b/runtime-clash-royale.json、runtime-boxhead.json、M0B-RUNTIME-REPORT.md",
+  "  reports/m1/BATCH-PROTOTYPE-REPORT.md、batch-prototype.json 及 batch-prototype/** 图片",
+  "  reports/mountir/mountir-results.json（及 reports/mountir/ 下报告与图片）",
+  "  reports/divergences/results.json、reports/baseline/c8b2f04-four-blocks.json",
+  "",
   "产物：",
   "  data/report.json               规范化看板数据（schemaVersion = audit-lab-1）",
   "  data/raw/m0a-results.json      源审计结果原样副本",
-  "  data/raw/M0A-REPORT.md         源审计报告原样副本"
+  "  data/raw/M0A-REPORT.md         源审计报告原样副本",
+  "  data/raw/m0b/...               M0b 源报告原样副本（存在时）",
+  "  data/raw/experiments/...       M1 / mountIR / divergences / baseline 实验原始文件与图片（存在时）"
 ].join("\n");
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -121,7 +130,7 @@ export function refresh({ packageRoot, auditRoot }) {
   // audit/ 在不同检出中可能是普通目录或独立检出，拿不到稳定且跨环境一致的 commit；
   // 为满足输出字节确定性，这里固定写 null（sourceResultSha256 已锁定源数据版本）。
   const auditCommit = null;
-  const report = buildReport({
+  const baseReport = buildReport({
     results: sources.results,
     jsonBytes: sources.jsonBytes,
     mdBytes: sources.mdBytes,
@@ -129,12 +138,20 @@ export function refresh({ packageRoot, auditRoot }) {
     auditCommit
   });
 
+  const extra = collectExtraReports(auditRoot);
+  const report = extendReportWithExtra(baseReport, extra);
+
   const dataDir = path.join(packageRoot, "data");
   const rawDir = path.join(dataDir, "raw");
   rmSync(dataDir, { recursive: true, force: true });
   mkdirSync(rawDir, { recursive: true });
   writeFileSync(path.join(rawDir, "m0a-results.json"), sources.jsonBytes);
   writeFileSync(path.join(rawDir, "M0A-REPORT.md"), sources.mdBytes);
+  for (const [rawRel, bytes] of extra.rawFiles) {
+    const target = path.join(rawDir, ...rawRel.split("/"));
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, bytes);
+  }
 
   const reportPath = path.join(dataDir, "report.json");
   const jsonText = JSON.stringify(report, null, 2) + "\n";

@@ -249,3 +249,33 @@ export function buildReport({ results, jsonBytes, mdBytes, typoraBaselineCommit,
     experiments: []
   };
 }
+
+export function applyPhaseEvidence(phases, phaseUpdates) {
+  return phases.map((phase) => {
+    const update = phaseUpdates[phase.id];
+    if (!update) return phase;
+    const next = { ...phase };
+    next.evidenceStatus = update.evidenceStatus;
+    next.experimentIds = [...update.experimentIds];
+    const labels = update.evidenceStatus === "measured" ? "对应已接入实验的实测数据文件已到位" : "部分实测证据到位，仍有子项未运行/待实测";
+    next.evidenceSummary = labels + "；阶段 status 保持 pending，待统一硬门全部验收后再改为 done（未运行/待实测子项见 experiments）。";
+    next.summary = phase.summary + " 证据进度：" + labels + "。";
+    return next;
+  });
+}
+
+export function extendReportWithExtra(baseReport, extra) {
+  if (!extra || !extra.present) return baseReport;
+  return {
+    schemaVersion: baseReport.schemaVersion,
+    generatedAt: baseReport.generatedAt,
+    generatedAtPolicy: baseReport.generatedAtPolicy,
+    source: baseReport.source,
+    methodSummary: baseReport.methodSummary,
+    methodology: baseReport.methodology,
+    phases: applyPhaseEvidence(baseReport.phases, extra.phaseUpdates),
+    m0a: baseReport.m0a,
+    m0b: extra.m0b,
+    experiments: extra.experiments
+  };
+}

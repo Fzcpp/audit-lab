@@ -38,6 +38,12 @@ if (isMainModule(import.meta.url)) {
     console.log("[audit-lab] 数据源：" + relative(path.join(auditRoot, "reports", "m0a", "m0a-results.json")));
     console.log("[audit-lab] 写入：" + relative(result.reportPath) + "（" + result.reportBytes + " 字节）");
     console.log("[audit-lab] raw：" + report.m0a.raw.json + " · " + report.m0a.raw.md);
+    if (report.m0b) {
+      console.log("[audit-lab] m0b：" + (report.m0b.evidenceStatus || "unknown") + "（已采 JSON " + (report.m0b.aggregate ? report.m0b.aggregate.measuredGames : 0) + "/2）");
+    }
+    if (Array.isArray(report.experiments) && report.experiments.length > 0) {
+      console.log("[audit-lab] experiments：" + report.experiments.map((item) => item.id + "=" + item.status).join(" · "));
+    }
   } catch (error) {
     console.error("[audit-lab] " + error.message);
     process.exit(1);
