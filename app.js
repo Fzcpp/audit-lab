@@ -1,0 +1,1359 @@
+(function () {
+  "use strict";
+
+  // === PURE_FUNCTIONS_START ===
+  const KEY_LABELS = {
+    templateSourceId: "templateSourceId（源码模板位置）",
+    componentShapeKey: "componentShapeKey（组件形态签名哈希）",
+    tagShapeKey: "tagShapeKey（纯 tag 骨架旧口径）"
+  };
+  const WEIGHT_LABELS = {
+    estimated: "主估算 estimated（骨架×估算实例数）",
+    occurrence: "出现次数 occurrence（不加循环外推）",
+    lowerBound: "保守下界 lowerBound（每片段按 1 实例）"
+  };
+  const WEIGHT_SHORT_LABELS = {
+    estimated: "主估算 estimated",
+    occurrence: "出现次数 occurrence",
+    lowerBound: "保守下界 lowerBound"
+  };
+  const SLOT_META = [
+    ["TextSlot", "T", "文本插值"],
+    ["AttrSlot", "A", "属性插值"],
+    ["ClassSlot", "C", "class 插值"],
+    ["StyleSlot", "S", "style 插值"],
+    ["FragmentSlot", "F", "HTML 片段插值"]
+  ];
+  const VERDICT_BADGE_CLASS = {
+    "continue-component-ir": "pass",
+    "shrink-to-reconcile-batching": "fail",
+    "gray-zone": "warn"
+  };
+
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return "";
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function formatPct(ratio, digits) {
+    if (ratio === null || ratio === undefined || ratio === "") return "—";
+    const n = Number(ratio);
+    if (!Number.isFinite(n)) return "—";
+    const d = Number.isInteger(digits) && digits >= 0 && digits <= 6 ? digits : 2;
+    const clamped = Math.min(100, Math.max(0, n * 100));
+    return clamped.toFixed(d) + "%";
+  }
+
+  function formatNum(value) {
+    if (value === null || value === undefined || value === "") return "—";
+    const n = Number(value);
+    if (!Number.isFinite(n)) return String(value);
+    return n.toLocaleString("en-US");
+  }
+
+  function coverageTone(ratio) {
+    if (ratio === null || ratio === undefined || ratio === "") return "unknown";
+    const n = Number(ratio);
+    if (!Number.isFinite(n)) return "unknown";
+    if (n >= 0.6) return "high";
+    if (n >= 0.5) return "mid";
+    return "low";
+  }
+
+  function statusTone(status) {
+    if (status === "done" || status === "pass" || status === "passed") return "done";
+    if (status === "warn" || status === "in-progress" || status === "gray") return "warn";
+    if (status === "fail" || status === "failed" || status === "blocked") return "fail";
+    return "pending";
+  }
+
+  function shortSha(value, length) {
+    if (typeof value !== "string" || !value) return "—";
+    return value.slice(0, length || 12);
+  }
+
+  function stripQuery(pointer) {
+    if (typeof pointer !== "string") return "";
+    return pointer.split("?")[0];
+  }
+
+  function safeRawHref(pointer) {
+    const clean = stripQuery(pointer);
+    if (!/^data\/raw\/[A-Za-z0-9._-]+$/.test(clean)) return "#";
+    if (typeof pointer === "string" && /\?v=[a-f0-9]{4,64}$/.test(pointer)) return pointer;
+    return clean;
+  }
+
+  function safeDecode(segment) {
+    try {
+      return decodeURIComponent(segment);
+    } catch (_error) {
+      return segment;
+    }
+  }
+
+  function parseRoute(hash) {
+    const raw = typeof hash === "string" ? hash : "";
+    const clean = raw.replace(/^#/, "");
+    const withoutQuery = clean.split("?")[0];
+    const segments = withoutQuery.split("/").filter(Boolean).map(safeDecode);
+
+    if (segments.length === 0) {
+      return { page: "overview", section: "overview", gameId: null, templateSourceId: null };
+    }
+    if (segments[0] === "overview") {
+      return { page: "overview", section: "overview", gameId: null, templateSourceId: null };
+    }
+    if (segments[0] === "raw") {
+      return { page: "raw", section: "raw", gameId: null, templateSourceId: null };
+    }
+    if (segments[0] === "m0a" || segments[0] === "m0a-games") {
+      const gameId = segments[1] ? segments[1] : null;
+      return { page: "game", section: "m0a-games", gameId: gameId, templateSourceId: null };
+    }
+    if (segments[0] === "template" && segments[1]) {
+      const gameId = segments[1];
+      const rest = segments.slice(2).join("/");
+      return {
+        page: "template",
+        section: "m0a-games",
+        gameId: gameId,
+        templateSourceId: rest || null
+      };
+    }
+    return { page: "overview", section: "overview", gameId: null, templateSourceId: null };
+  }
+
+  function formatRoute(route) {
+    if (!route || route.page === "overview") return "#/overview";
+    if (route.page === "raw") return "#/raw";
+    if (route.page === "template" && route.gameId && route.templateSourceId) {
+      return "#/template/" + encodeURIComponent(route.gameId) + "/" + encodeURIComponent(route.templateSourceId);
+    }
+    if (route.gameId) return "#/m0a/" + encodeURIComponent(route.gameId);
+    return "#/m0a";
+  }
+
+  function templateHref(gameId, templateSourceId) {
+    return formatRoute({ page: "template", gameId: gameId, templateSourceId: templateSourceId });
+  }
+
+  function filterTemplates(templates, filter) {
+    const list = Array.isArray(templates) ? templates : [];
+    const f = filter || {};
+    const query = typeof f.query === "string" ? f.query.trim().toLowerCase() : "";
+    const pseudoOnly = Boolean(f.pseudoOnly);
+    const slotsOnly = Boolean(f.slotsOnly);
+    return list.filter((t) => {
+      if (!t || typeof t !== "object") return false;
+      const id = String(t.templateSourceId || "");
+      const file = String(t.file || "");
+      if (query && id.toLowerCase().indexOf(query) === -1 && file.toLowerCase().indexOf(query) === -1) {
+        return false;
+      }
+      if (pseudoOnly && !(Number(t.pseudoElementCount) > 0 || (Array.isArray(t.pseudoElements) && t.pseudoElements.length > 0))) {
+        return false;
+      }
+      if (slotsOnly) {
+        const hasSlots = Number(t.slotTotal) > 0 || (t.slotCounts && Object.values(t.slotCounts).some((v) => Number(v) > 0));
+        if (!hasSlots) return false;
+      }
+      return true;
+    });
+  }
+
+  function weightValueOf(item, weightScheme) {
+    if (!item) return 0;
+    if (weightScheme === "occurrence") {
+      const v = item.occurrenceNodes !== undefined ? item.occurrenceNodes : item.occurrenceWeight;
+      return Number.isFinite(Number(v)) ? Number(v) : 0;
+    }
+    if (weightScheme === "lowerBound") {
+      const v = item.lowerBoundNodes !== undefined ? item.lowerBoundNodes : item.lowerBoundWeight;
+      return Number.isFinite(Number(v)) ? Number(v) : 0;
+    }
+    const v = item.estimatedNodes !== undefined ? item.estimatedNodes : item.weight;
+    return Number.isFinite(Number(v)) ? Number(v) : 0;
+  }
+
+  function aggregateGroups(items, keyName, weightScheme) {
+    const groups = new Map();
+    const list = Array.isArray(items) ? items : [];
+    for (const item of list) {
+      if (!item || typeof item !== "object") continue;
+      const rawKey = item[keyName];
+      const key = rawKey === null || rawKey === undefined || rawKey === "" ? "（未分组）" : String(rawKey);
+      if (!groups.has(key)) {
+        groups.set(key, { key: key, weight: 0, itemCount: 0, members: [] });
+      }
+      const entry = groups.get(key);
+      entry.weight += weightValueOf(item, weightScheme);
+      entry.itemCount += 1;
+      entry.members.push(item);
+    }
+    const rows = Array.from(groups.values());
+    rows.sort((a, b) => {
+      if (b.weight !== a.weight) return b.weight - a.weight;
+      if (a.key < b.key) return -1;
+      if (a.key > b.key) return 1;
+      return 0;
+    });
+    const totalWeight = rows.reduce((sum, r) => sum + r.weight, 0);
+    rows.forEach((row, idx) => {
+      row.rank = idx + 1;
+      row.share = totalWeight > 0 ? row.weight / totalWeight : null;
+    });
+    return { rows: rows, totalWeight: totalWeight, groupCount: rows.length };
+  }
+
+  function findGame(report, gameId) {
+    const games = report && report.m0a && Array.isArray(report.m0a.games) ? report.m0a.games : [];
+    if (!games.length) return null;
+    if (gameId) {
+      const found = games.find((g) => g.id === gameId);
+      if (found) return found;
+    }
+    return games[0];
+  }
+  // === PURE_FUNCTIONS_END ===
+
+  const state = {
+    report: null,
+    loadError: null,
+    loading: false,
+    route: parseRoute(typeof location !== "undefined" ? location.hash : ""),
+    filters: {},
+    keySel: {},
+    weightSel: {},
+    rankLimit: {},
+    mdCache: null,
+    mdError: null,
+    mdLoading: false
+  };
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v === null || v === undefined || v === false) continue;
+        if (k === "class") node.className = v;
+        else if (k === "text") node.textContent = String(v);
+        else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+        else if (v === true) node.setAttribute(k, "");
+        else node.setAttribute(k, String(v));
+      }
+    }
+    if (children !== undefined && children !== null) {
+      const list = Array.isArray(children) ? children : [children];
+      for (const child of list) {
+        if (child === null || child === undefined || child === false) continue;
+        node.appendChild(typeof child === "string" || typeof child === "number" ? document.createTextNode(String(child)) : child);
+      }
+    }
+    return node;
+  }
+
+  function badge(label, tone) {
+    return el("span", { class: "badge " + (tone || "pending"), text: label });
+  }
+
+  function verdictBadge(conclusion) {
+    if (!conclusion) return badge("无结论", "off");
+    const tone = VERDICT_BADGE_CLASS[conclusion.verdictCode] || "warn";
+    return badge((conclusion.verdict || conclusion.verdictCode || "未知") + "（" + (conclusion.verdictCode || "—") + "）", tone);
+  }
+
+  function meter(ratio, opts) {
+    const o = opts || {};
+    const n = Number.isFinite(Number(ratio)) ? Math.min(1, Math.max(0, Number(ratio))) : 0;
+    const tone = coverageTone(ratio);
+    const hasValue = ratio !== null && ratio !== undefined && Number.isFinite(Number(ratio));
+    const sat = o.saturated ? el("span", { class: "sat-tag", title: "Top-50 组数≤50 已饱和", text: "饱和" }) : null;
+    const pctText = hasValue ? formatPct(ratio, o.digits === undefined ? 2 : o.digits) : "—";
+    return el("div", { class: "bar-meter", role: "group", "aria-label": (o.label || "覆盖率") + "：" + pctText }, [
+      el("div", { class: "track", "aria-hidden": "true" }, [
+        el("span", { class: "fill " + (tone === "unknown" ? "low" : tone), style: "width:" + (n * 100).toFixed(2) + "%" }),
+        el("i", { class: "gate-tick", title: "60% 统一门参考线" })
+      ]),
+      el("div", { class: "meter-row" }, [
+        el("span", { text: pctText }),
+        sat
+      ])
+    ]);
+  }
+
+  function tableWrap(headers, rows, opts) {
+    const o = opts || {};
+    const thead = el("thead", null, [
+      el("tr", null, headers.map((h) => {
+        if (typeof h === "string") return el("th", { scope: "col", text: h });
+        return el("th", { scope: "col", class: h.cls || "", text: h.label, title: h.title || null });
+      }))
+    ]);
+    const tbody = el("tbody");
+    if (!rows.length) {
+      tbody.appendChild(el("tr", null, [
+        el("td", { colspan: String(headers.length), class: "empty", text: o.emptyText || "当前筛选条件下没有记录" })
+      ]));
+    } else {
+      for (const r of rows) tbody.appendChild(r);
+    }
+    const table = el("table", { class: "data" }, [thead, tbody]);
+    if (o.minWidth) table.style.minWidth = o.minWidth;
+    return el("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": o.ariaLabel || "数据表（可横向滚动）" }, [table]);
+  }
+
+  function kvList(pairs) {
+    const dl = el("dl", { class: "kv" });
+    for (const [k, v] of pairs) {
+      dl.appendChild(el("dt", { text: k }));
+      if (v instanceof Node) dl.appendChild(el("dd", null, [v]));
+      else dl.appendChild(el("dd", { text: v === null || v === undefined || v === "" ? "—" : String(v) }));
+    }
+    return dl;
+  }
+
+  function codeBlock(value, label) {
+    const text = value === null || value === undefined
+      ? "—（源 JSON 未提供该字段）"
+      : (typeof value === "string" ? value : JSON.stringify(value, null, 2));
+    return el("div", null, [
+      label ? el("div", { class: "dim small", text: label }) : null,
+      el("pre", { class: "code" + (label && label.indexOf("Markdown") !== -1 ? " markdown-raw" : ""), tabindex: "0", text: text })
+    ]);
+  }
+
+  function rawLinks(report, extraNote) {
+    const raw = (report && report.m0a && report.m0a.raw) || {};
+    const links = el("div", { class: "links-row" });
+    const mdHref = safeRawHref(raw.md);
+    const jsonHref = safeRawHref(raw.json);
+    links.appendChild(el("a", {
+      class: "chip-link",
+      href: mdHref,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      text: "新标签打开 M0A-REPORT.md（原始 Markdown）"
+    }));
+    links.appendChild(el("a", {
+      class: "chip-link",
+      href: jsonHref,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      text: "新标签打开 m0a-results.json（原始 JSON）"
+    }));
+    if (extraNote) links.appendChild(el("span", { class: "dim small", text: extraNote }));
+    return links;
+  }
+
+  function renderMeta(report) {
+    const meta = document.getElementById("meta");
+    if (!meta) return;
+    meta.textContent = "";
+    if (!report) {
+      meta.appendChild(el("span", { class: "chip", text: state.loading ? "数据加载中…" : "数据未加载" }));
+      return;
+    }
+    const m0a = report.m0a || {};
+    const totals = (m0a.overall && m0a.overall.innerHtmlTotals) || {};
+    meta.appendChild(el("span", { class: "chip ok", text: "schema " + (report.schemaVersion || "—") }));
+    meta.appendChild(el("span", { class: "chip", text: "报告日期 " + (report.generatedAt || "—") }));
+    meta.appendChild(el("span", { class: "chip", text: (totals.innerHtmlNonEmptyCount !== undefined ? totals.innerHtmlNonEmptyCount : "—") + " 非空 / " + (totals.htmlFragmentCount !== undefined ? totals.htmlFragmentCount : "—") + " 片段" }));
+    meta.appendChild(el("span", { class: "chip warn", text: "静态【估算】 · 待 M0b" }));
+  }
+
+  function renderNav(route, report) {
+    const navLinks = document.querySelectorAll("#nav a[data-nav]");
+    navLinks.forEach((a) => {
+      const key = a.getAttribute("data-nav");
+      const active = key === route.section || (key === "m0a-games" && (route.page === "game" || route.page === "template"));
+      if (active) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+
+    const box = document.getElementById("nav-games");
+    if (!box) return;
+    box.textContent = "";
+    box.appendChild(el("div", { class: "nav-label", text: "M0a 游戏（4 款）" }));
+    const games = report && report.m0a && Array.isArray(report.m0a.games) ? report.m0a.games : [];
+    for (const g of games) {
+      const active = (route.page === "game" || route.page === "template") && route.gameId === g.id;
+      const conc = g.m0aConclusion || {};
+      const dot = el("span", { class: "mark " + (statusTone(conc.verdictCode === "continue-component-ir" ? "pass" : "warn")), "aria-hidden": "true" });
+      const link = el("a", {
+        class: "nav-link",
+        href: formatRoute({ page: "game", gameId: g.id }),
+        "aria-label": "查看游戏 " + g.id + " 模板审计详情"
+      }, [
+        dot,
+        el("span", { class: "grow", text: g.id }),
+        el("span", { class: "sub", text: String((g.coverageByKey && g.coverageByKey.templateSourceId && g.coverageByKey.templateSourceId.estimated && g.coverageByKey.templateSourceId.estimated.groupCount) || 0) + "组" })
+      ]);
+      if (active) link.setAttribute("aria-current", "page");
+      box.appendChild(link);
+    }
+  }
+
+  function renderGameTabs(report, activeGameId) {
+    const tabs = el("div", { class: "tabs", role: "group", "aria-label": "切换游戏详情" });
+    const games = (report && report.m0a && report.m0a.games) || [];
+    for (const g of games) {
+      const active = g.id === activeGameId;
+      tabs.appendChild(el("a", {
+        class: "tab",
+        href: formatRoute({ page: "game", gameId: g.id }),
+        "aria-current": active ? "page" : null,
+        "aria-label": "切换到游戏 " + g.id,
+        text: g.id
+      }));
+    }
+    return tabs;
+  }
+
+  function phaseMetricsGroupCount(phases, conc) {
+    const p0 = (phases || []).find((p) => p.id === "M0a");
+    if (p0 && p0.metrics && p0.metrics.templateSourceIdGroups !== undefined) return p0.metrics.templateSourceIdGroups;
+    if (conc && conc.nonSaturatedReference && conc.nonSaturatedReference.templateSourceId) {
+      return conc.nonSaturatedReference.templateSourceId.groupCount;
+    }
+    return null;
+  }
+
+  function renderOverview(report) {
+    const m0a = report.m0a || {};
+    const overall = m0a.overall || {};
+    const totals = overall.innerHtmlTotals || {};
+    const conc = overall.m0aConclusion || {};
+    const phases = Array.isArray(report.phases) ? report.phases : [];
+    const games = Array.isArray(m0a.games) ? m0a.games : [];
+    const frag = document.createDocumentFragment();
+
+    frag.appendChild(el("div", { class: "page-head" }, [
+      el("div", { class: "head-row" }, [
+        el("h2", { text: "阶段总览 · M0a 组件模板静态审计" }),
+        verdictBadge(conc)
+      ]),
+      el("p", { text: "数据契约 " + (report.schemaVersion || "—") + " · 生成日期口径：" + (report.generatedAtPolicy || report.generatedAt || "—") })
+    ]));
+
+    const sat = conc.saturation || {};
+    const groupCount = phaseMetricsGroupCount(phases, conc);
+    const top50 = conc.mostConservativeTop50TemplateSourceId;
+    const warnBanner = el("div", { class: "alert-warn", role: "note", id: "saturation-warning" }, [
+      el("strong", { text: "饱和警示：Top-50 = " + formatPct(top50, 2) + "，存在「组数 ≤ 50」机械饱和，不能当作少数模板覆盖运行时全部 DOM 的证据。" }),
+      el("ul", null, [
+        el("li", { text: "templateSourceId 源码模板组数为 " + (groupCount !== null ? groupCount : "—") + "（≤50）时，Top-50 已包含全部源码模板组，覆盖率机械等于 100%（componentShapeKey 组数 " + (sat.componentShapeKeyGroupCount !== undefined ? sat.componentShapeKeyGroupCount : "—") + "，同样饱和）。" }),
+        el("li", { text: "非饱和对照请看 Top-10（最保守 " + formatPct(conc.mostConservativeTop10TemplateSourceId, 2) + "）与 Top-20（最保守 " + formatPct(conc.mostConservativeTop20TemplateSourceId, 2) + "），以及 Top-1 / Top-5 / nToCover60/80 指标。" }),
+        el("li", { text: "统一门结论「" + (conc.verdict || "—") + "」仅为静态预判：当前未做 M0b 运行时 MutationObserver / 调用栈实测。" })
+      ])
+    ]);
+    frag.appendChild(warnBanner);
+
+    const phaseM0a = phases.find((p) => p.id === "M0a") || {};
+    const phaseMetrics = phaseM0a.metrics || {};
+    const kpiGrid = el("div", { class: "kpi-grid", id: "overview-kpis" });
+    const kpis = [
+      { label: "覆盖游戏数", value: formatNum(totals.games || phaseMetrics.games || games.length), note: games.map((g) => g.id).join(" / "), cls: "accent" },
+      { label: "源码模板组（templateSourceId）", value: formatNum(phaseMetrics.templateSourceIdGroups !== undefined ? phaseMetrics.templateSourceIdGroups : groupCount), note: "componentShapeKey " + formatNum(phaseMetrics.componentShapeKeyGroups) + " 组 · tagShapeKey " + formatNum(phaseMetrics.tagShapeKeyGroups) + " 组", cls: "" },
+      { label: "循环子模板", value: formatNum(totals.childTemplateCount !== undefined ? totals.childTemplateCount : phaseMetrics.childTemplateCount), note: "嵌套在 ${} / 拼接操作数内独立成片", cls: "purple" },
+      { label: "innerHTML 非空静态还原", value: formatNum(totals.innerHtmlExtractedCount) + " / " + formatNum(totals.innerHtmlNonEmptyCount), note: "非空 " + formatNum(totals.innerHtmlNonEmptyCount) + " 中静态还原 " + formatNum(totals.innerHtmlExtractedCount) + "（总赋值 " + formatNum(totals.innerHtmlAssignmentCount) + "，空清空 " + formatNum(totals.innerHtmlEmptyClearCount) + "，非字面量 " + formatNum(totals.innerHtmlNonLiteralCount) + "）", cls: "" },
+      { label: "最保守 Top-10 / Top-20", value: formatPct(conc.mostConservativeTop10TemplateSourceId, 2) + " / " + formatPct(conc.mostConservativeTop20TemplateSourceId, 2), note: "非饱和对照（Top-50 = " + formatPct(top50, 2) + " 已饱和）", cls: "accent" },
+      { label: "统一门判定（静态预判）", value: formatPct(conc.mostConservativeTop50TemplateSourceId, 2), note: conc.verdict || "—", cls: "pass" }
+    ];
+    for (const k of kpis) {
+      kpiGrid.appendChild(el("div", { class: "kpi" }, [
+        el("div", { class: "label", text: k.label }),
+        el("div", { class: "value " + k.cls, text: k.value }),
+        el("div", { class: "note", text: k.note })
+      ]));
+    }
+    const verdictStrip = el("div", { class: "links-row", style: "margin:-4px 0 14px" }, [
+      verdictBadge(conc),
+      el("span", { class: "muted small", text: conc.gateRule || (m0a.methodology && m0a.methodology.gate) || "" })
+    ]);
+    frag.appendChild(kpiGrid);
+    frag.appendChild(verdictStrip);
+
+    const phasePanel = el("section", { class: "panel", id: "phases-panel" }, [
+      el("h3", { text: "阶段路线图（M0a → M3）" }),
+      el("p", { class: "panel-sub", text: "M0a 已完成静态模板审计；M0b / M1 / M2 / M3 当前为 pending，门禁目标取自统一门禁与里程碑文档。" })
+    ]);
+    const phaseGrid = el("div", { class: "phase-grid" });
+    for (const p of phases) {
+      const tone = statusTone(p.status);
+      const statusLabel = p.status === "done" ? "已完成 done" : (p.status === "pending" ? "待开展 pending" : String(p.status || "未知"));
+      const card = el("article", { class: "phase-card " + tone, id: "phase-" + p.id }, [
+        el("div", { class: "phase-top" }, [
+          el("span", { class: "phase-id", text: (p.id || "—") + " · " + (p.name || "") }),
+          badge(statusLabel, tone)
+        ]),
+        el("p", { text: p.summary || "—" })
+      ]);
+      if (p.gate && p.gate.rule) {
+        card.appendChild(el("p", { text: "门规则：" + p.gate.rule }));
+      }
+      if (p.gateTarget) {
+        card.appendChild(el("p", { text: "门禁目标：" + p.gateTarget }));
+      }
+      if (p.metrics) {
+        const m = p.metrics;
+        card.appendChild(el("p", { text: "实测/审计指标：游戏 " + formatNum(m.games) + " · 赋值点 " + formatNum(m.innerHtmlAssignmentCount) + " · 模板组 " + formatNum(m.templateSourceIdGroups) + " · 子模板 " + formatNum(m.childTemplateCount) }));
+      }
+      card.appendChild(el("div", { class: "src", text: "出处：" + (p.gateSource || "—") }));
+      phaseGrid.appendChild(card);
+    }
+    phasePanel.appendChild(phaseGrid);
+    frag.appendChild(phasePanel);
+
+    const matrixRows = games.map((g) => {
+      const s = g.innerHtmlStats || {};
+      const c = g.m0aConclusion || {};
+      const tr = el("tr", {
+        class: "row-link",
+        tabindex: "0",
+        role: "link",
+        "aria-label": "进入 " + g.id + " 游戏详情",
+        "data-game-id": g.id,
+        onclick: () => navigateTo(formatRoute({ page: "game", gameId: g.id })),
+        onkeydown: (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            navigateTo(formatRoute({ page: "game", gameId: g.id }));
+          }
+        }
+      }, [
+        el("td", null, [el("strong", { class: "id-text", text: g.id }), el("span", { class: "cell-sub", text: g.primaryBuildEntry || "—" })]),
+        el("td", { class: "num", text: formatNum(s.innerHtmlAssignmentCount) }),
+        el("td", { class: "num", text: formatNum(s.innerHtmlNonEmptyCount) + " / " + formatNum(s.innerHtmlExtractedCount) }),
+        el("td", { class: "num", text: formatNum(s.childTemplateCount) }),
+        el("td", { class: "num", text: formatNum(g.coverageByKey && g.coverageByKey.templateSourceId && g.coverageByKey.templateSourceId.estimated && g.coverageByKey.templateSourceId.estimated.groupCount) }),
+        el("td", null, [meter(c.mostConservativeTop10TemplateSourceId, { label: g.id + " 最保守 Top-10" })]),
+        el("td", null, [meter(c.mostConservativeTop20TemplateSourceId, { label: g.id + " 最保守 Top-20" })]),
+        el("td", null, [badge(c.verdictCode || "—", VERDICT_BADGE_CLASS[c.verdictCode] || "warn"), el("span", { class: "cell-sub", text: "Top-50 " + formatPct(c.mostConservativeTop50TemplateSourceId, 2) + "（饱和）" })])
+      ]);
+      return tr;
+    });
+
+    const matrixPanel = el("section", { class: "panel", id: "game-matrix" }, [
+      el("h3", { text: "4 游戏对比矩阵" }),
+      el("p", { class: "panel-sub", text: "点击任意一行进入该游戏的 M0a 模板详情（Top 源码模板、三口径覆盖率矩阵、组件形态对照）。数值均为静态【估算】。" })
+    ]);
+    matrixPanel.appendChild(tableWrap([
+      "游戏 / 生产源码入口",
+      { label: "innerHTML 赋值", cls: "num" },
+      { label: "非空 / 静态还原", cls: "num" },
+      { label: "子模板", cls: "num" },
+      { label: "源码模板组", cls: "num" },
+      { label: "最保守 Top-10", cls: "num", title: "含 60% 参考刻度线" },
+      { label: "最保守 Top-20", cls: "num", title: "含 60% 参考刻度线" },
+      "统一门结论（Top-50 最保守）"
+    ], matrixRows, { minWidth: "960px", ariaLabel: "4 游戏对比矩阵（可横向滚动）" }));
+    matrixPanel.appendChild(el("p", { class: "count-line", text: "提示：Top-50 在组数 ≤50 时全部饱和为 100%，各游戏模板组均不足 50，因此上表同时展示 Top-10 / Top-20 作为非饱和对照。" }));
+    frag.appendChild(matrixPanel);
+
+    frag.appendChild(renderGateExplainer(report));
+    return frag;
+  }
+
+  function renderGateExplainer(report) {
+    const m0a = report.m0a || {};
+    const conc = (m0a.overall && m0a.overall.m0aConclusion) || {};
+    const methodology = (report.methodology || {});
+    const details = el("details", { class: "fold", id: "gate-explainer", open: true }, [
+      el("summary", { text: "统一门口径解释与诚实边界（点击折叠 / 展开）" })
+    ]);
+    const body = el("div", { class: "fold-body" });
+    body.appendChild(kvList([
+      ["统一门规则", conc.gateRule || (m0a.methodology && m0a.methodology.gate) || "—"],
+      ["判定口径", "以 templateSourceId 最保守权重（estimated / occurrence / lowerBound 三组中 Top-50 覆盖率最小者）判定；阈值比较用未四舍五入精确比值。"],
+      ["三档阈值", "≥60%（>= 0.60）：支持继续组件 IR（待 M0b 验证）；50%–60%（0.50 <= coverage < 0.60）：灰区需权衡；<50%（< 0.50）：建议收缩为 reconcile + 实例合批。"],
+      ["非饱和参考", conc.nonSaturatedReference && conc.nonSaturatedReference.note ? conc.nonSaturatedReference.note : "—"],
+      ["方法摘要", report.methodSummary || m0a.methodSummary || "—"]
+    ]));
+    body.appendChild(el("h4", { text: "权重方案（三组均为静态【估算】，非运行时实测）" }));
+    const weights = methodology.weights || {};
+    const wList = el("ul", { class: "clean" });
+    for (const w of ["estimated", "occurrence", "lowerBound"]) {
+      const item = weights[w];
+      wList.appendChild(el("li", { text: w + "：" + (item ? (item.label + " — " + item.formula) : "—") }));
+    }
+    body.appendChild(wList);
+    body.appendChild(el("h4", { text: "诚实声明（honestCaveats）" }));
+    const caveats = el("ul", { class: "clean" });
+    for (const c of (Array.isArray(conc.honestCaveats) ? conc.honestCaveats : [])) {
+      caveats.appendChild(el("li", { text: c }));
+    }
+    body.appendChild(caveats);
+    details.appendChild(body);
+    return details;
+  }
+
+  function renderInnerHtmlPanel(game) {
+    const s = game.innerHtmlStats || {};
+    const nonLit = Array.isArray(s.nonLiteralSites) ? s.nonLiteralSites : [];
+    const panel = el("section", { class: "panel" }, [
+      el("h3", { text: "innerHTML 赋值统计与明细" }),
+      el("p", { class: "panel-sub", text: "innerHtmlAssignmentCount = 空清空 + 非空静态还原 + 非字面量；只统计 .innerHTML = / += 赋值点，不含读取。" })
+    ]);
+    panel.appendChild(kvList([
+      ["赋值点总数", formatNum(s.innerHtmlAssignmentCount)],
+      ["空清空 / 非空", formatNum(s.innerHtmlEmptyClearCount) + " / " + formatNum(s.innerHtmlNonEmptyCount)],
+      ["静态还原 / 非字面量", formatNum(s.innerHtmlExtractedCount) + " / " + formatNum(s.innerHtmlNonLiteralCount)],
+      ["非空占比（非字面量/非空）", formatPct(s.nonLiteralShareOfNonEmpty, 2)],
+      ["HTML 片段数 / 子模板数", formatNum(s.htmlFragmentCount) + " / " + formatNum(s.childTemplateCount)],
+      ["关联 innerHTML 片段", formatNum(s.innerHtmlLinkedFragmentCount)],
+      ["辅助函数调用点 / 总调用", formatNum(s.helperHtmlCallSiteCount) + " / " + formatNum(s.helperAllCallCount)]
+    ]));
+    panel.appendChild(el("h4", { text: "非字面量赋值点 nonLiteralSites（" + nonLit.length + "）" }));
+    if (!nonLit.length) {
+      panel.appendChild(el("p", { class: "dim small", text: "— 该游戏没有 nonLiteralSites 记录（0 处非字面量赋值）。" }));
+    } else {
+      const rows = nonLit.map((site) => el("tr", null, [
+        el("td", { class: "id-text", text: (site.file || "—") + ":" + (site.line !== undefined ? site.line : "—") + ":" + (site.column !== undefined ? site.column : "—") }),
+        el("td", { class: "id-text", text: site.targetExpr || "—" }),
+        el("td", { class: "id-text", text: site.operator || "—" }),
+        el("td", null, [badge(site.status || "—", site.status === "non-literal" ? "warn" : "pass")]),
+        el("td", { class: "id-text", text: site.rhsText || "—" })
+      ]));
+      panel.appendChild(tableWrap(["位置 file:line:col", "赋值目标", "运算符", "状态", "右值源码 rhsText"], rows, { minWidth: "680px" }));
+    }
+    if (Array.isArray(s.htmlHelpers) && s.htmlHelpers.length) {
+      const fold = el("details", { class: "fold" }, [el("summary", { text: "查看 HTML 辅助函数说明 htmlHelpers（" + s.htmlHelpers.length + "）" })]);
+      fold.appendChild(el("div", { class: "fold-body" }, [codeBlock(s.htmlHelpers, "源 JSON innerHtmlStats.htmlHelpers")]));
+      panel.appendChild(fold);
+    }
+    return panel;
+  }
+
+  function renderSourceContextPanel(game) {
+    const ctx = game.contextStats || {};
+    const loop = game.loopBoundSummary || {};
+    const css = game.cssSummary || {};
+    const panel = el("section", { class: "panel" }, [
+      el("h3", { text: "DOM 上下文、循环边界与 CSS 汇总" })
+    ]);
+    panel.appendChild(kvList([
+      ["静态扫描源码字节 sourceTextBytes", formatNum(ctx.sourceTextBytes)],
+      ["createElement / createElementNS", formatNum(ctx.createElementCount) + " / " + formatNum(ctx.createElementNSCount)],
+      ["入口 HTML 静态元素数", ctx.staticHtmlElementCounts ? Object.entries(ctx.staticHtmlElementCounts).map(([k, v]) => k + ": " + v).join("，") : "—"],
+      ["内联 script 数", formatNum(ctx.inlineScriptCount)],
+      ["子模板总数（loopBoundSummary）", formatNum(loop.childTemplateCount)],
+      ["可静态确定循环上界 / 未知上界", formatNum(loop.withStaticLoopBoundCount) + " / " + formatNum(loop.unknownLoopBoundCount)],
+      ["CSS 文件数 / 规则总数", formatNum(css.cssFileCount) + " / " + formatNum(css.totalRules)],
+      ["伪元素模板占比", formatNum(css.withPseudoElementCount) + " 个模板（" + formatPct(css.withPseudoElementRatio, 2) + "）"]
+    ]));
+    return panel;
+  }
+
+  function renderCoverageMatrix(scopeObj, scopeId, report) {
+    const m0a = report.m0a || {};
+    const cutoffs = Array.isArray(m0a.cutoffs) ? m0a.cutoffs : [10, 20, 50];
+    const keys = Array.isArray(m0a.keyNames) ? m0a.keyNames : ["templateSourceId", "componentShapeKey", "tagShapeKey"];
+    const weights = Array.isArray(m0a.weightSchemes) ? m0a.weightSchemes : ["estimated", "occurrence", "lowerBound"];
+    const byKey = scopeObj.coverageByKey || {};
+    const conc = scopeObj.m0aConclusion || {};
+    const sat = conc.saturation || {};
+
+    const panel = el("section", { class: "panel", id: "coverage-matrix-panel" }, [
+      el("h3", { text: "三口径 × 三权重 Top-N 覆盖率矩阵" }),
+      el("p", { class: "panel-sub", text: "口径：templateSourceId / componentShapeKey / tagShapeKey；权重：estimated / occurrence / lowerBound。所有覆盖率都是静态【估算】权重比值（精确比值按 2 位小数百分比显示）。进度条白竖线为 60% 门参考线；≥60% 绿、50–60% 黄、<50% 红，并附精确百分比文本。" })
+    ]);
+    panel.appendChild(el("div", { class: "legend" }, [
+      el("span", null, [el("i", { class: "swatch high" }), "≥60% 支持线以上"]),
+      el("span", null, [el("i", { class: "swatch mid" }), "50%–60% 灰区"]),
+      el("span", null, [el("i", { class: "swatch low" }), "<50% 收缩线以下"]),
+      el("span", { class: "nowrap", text: "| 白竖线 = 60% 参考线" })
+    ]));
+
+    const rows = [];
+    for (const keyName of keys) {
+      for (const w of weights) {
+        const cell = (byKey[keyName] && byKey[keyName][w]) || null;
+        const cov = (cell && cell.coverage) || {};
+        const isTop50Sat = keyName === "templateSourceId" ? Boolean(sat.templateSourceIdTop50Saturated) : (keyName === "componentShapeKey" ? Boolean(sat.componentShapeKeyTop50Saturated) : (cell && cell.groupCount <= 50));
+        rows.push(el("tr", { "data-cov-key": keyName, "data-cov-weight": w }, [
+          el("td", null, [el("code", { text: keyName })]),
+          el("td", { text: WEIGHT_SHORT_LABELS[w] || w, title: WEIGHT_LABELS[w] || w }),
+          el("td", { class: "num", text: cell ? formatNum(cell.groupCount) : "—" }),
+          el("td", { class: "num", text: cell ? formatNum(cell.totalWeight) : "—" }),
+          el("td", null, [meter(cov["10"], { label: keyName + " " + w + " Top-10" })]),
+          el("td", null, [meter(cov["20"], { label: keyName + " " + w + " Top-20" })]),
+          el("td", null, [meter(cov["50"], { label: keyName + " " + w + " Top-50", saturated: Boolean(isTop50Sat) })])
+        ]));
+      }
+    }
+    panel.appendChild(tableWrap([
+      "分组口径 keyName",
+      "权重方案（均为【估算】）",
+      { label: "组数", cls: "num" },
+      { label: "总权重", cls: "num" },
+      { label: "Top-10", cls: "num" },
+      { label: "Top-20", cls: "num" },
+      { label: "Top-50（含饱和标记）", cls: "num" }
+    ], rows, { minWidth: "980px", ariaLabel: scopeId + " 三口径三权重覆盖率矩阵" }));
+
+    // Top-N 排名列表查看器（按口径与权重切换，从源模板 / 形态分组实时聚合）
+    const selKey = keys.includes(state.keySel[scopeId]) ? state.keySel[scopeId] : "templateSourceId";
+    state.keySel[scopeId] = selKey;
+    const selW = weights.includes(state.weightSel[scopeId]) ? state.weightSel[scopeId] : "estimated";
+    state.weightSel[scopeId] = selW;
+    const limit = state.rankLimit[scopeId] || 20;
+
+    const rankBox = el("div", { id: "rank-explorer", style: "margin-top:14px" });
+    const toolbar = el("div", { class: "filters" });
+    const keySelect = el("select", {
+      id: "rank-key-select",
+      "aria-label": "选择 Top-N 排名的分组口径",
+      onchange: (ev) => {
+        state.keySel[scopeId] = ev.target.value;
+        renderView({ preserveScroll: true });
+      }
+    });
+    for (const k of keys) {
+      keySelect.appendChild(el("option", { value: k, selected: k === selKey, text: KEY_LABELS[k] || k }));
+    }
+    const wSelect = el("select", {
+      id: "rank-weight-select",
+      "aria-label": "选择 Top-N 排名的权重方案",
+      onchange: (ev) => {
+        state.weightSel[scopeId] = ev.target.value;
+        renderView({ preserveScroll: true });
+      }
+    });
+    for (const w of weights) {
+      wSelect.appendChild(el("option", { value: w, selected: w === selW, text: WEIGHT_LABELS[w] || w }));
+    }
+    const limitSelect = el("select", {
+      id: "rank-limit-select",
+      "aria-label": "选择 Top-N 排名显示条数",
+      onchange: (ev) => {
+        state.rankLimit[scopeId] = Number(ev.target.value) || 20;
+        renderView({ preserveScroll: true });
+      }
+    });
+    for (const n of [10, 20, 50]) {
+      limitSelect.appendChild(el("option", { value: String(n), selected: n === limit, text: "Top-" + n }));
+    }
+    toolbar.appendChild(el("label", { class: "field" }, ["分组口径", keySelect]));
+    toolbar.appendChild(el("label", { class: "field" }, ["权重方案", wSelect]));
+    toolbar.appendChild(el("label", { class: "field" }, ["显示条数", limitSelect]));
+
+    const sourceItems = scopeObj.topTemplates || [];
+    const agg = aggregateGroups(sourceItems, selKey, selW);
+    const topRows = agg.rows.slice(0, limit).map((r) => {
+      const sample = r.members[0] || {};
+      const shapeSig = sample.componentShapeSignature || (r.members.find((m) => m.componentShapeSignature) || {}).componentShapeSignature || null;
+      const cumulative = agg.totalWeight > 0
+        ? agg.rows.slice(0, r.rank).reduce((s, x) => s + x.weight, 0) / agg.totalWeight
+        : null;
+      const idCell = el("td", null, [
+        el("div", { class: "id-text", text: r.key, title: shapeSig || r.key })
+      ]);
+      if (selKey === "templateSourceId" && scopeId !== "__overall__") {
+        idCell.textContent = "";
+        idCell.appendChild(el("a", {
+          href: templateHref(scopeId, r.key),
+          class: "id-text",
+          "data-template-id": r.key,
+          text: r.key
+        }));
+      }
+      return el("tr", null, [
+        el("td", { class: "num", text: String(r.rank) }),
+        idCell,
+        el("td", { class: "num", text: formatNum(r.itemCount) }),
+        el("td", { class: "num", text: formatNum(r.weight) }),
+        el("td", null, [meter(r.share, { label: "权重占比 " + formatPct(r.share, 2) })]),
+        el("td", { class: "num", text: formatPct(cumulative, 2) })
+      ]);
+    });
+    rankBox.appendChild(toolbar);
+    rankBox.appendChild(el("p", { class: "count-line", text: "Top-N 排名列表（口径 " + selKey + " · 权重 " + selW + "）：共 " + agg.groupCount + " 组、总权重 " + formatNum(agg.totalWeight) + "；当前展示前 " + Math.min(limit, agg.rows.length) + " 组。累计占比为未四舍五入比值之和。" }));
+    rankBox.appendChild(tableWrap([
+      { label: "排名", cls: "num" },
+      "分组键 " + selKey,
+      { label: "组内片段数", cls: "num" },
+      { label: "组权重（静态【估算】）", cls: "num" },
+      { label: "权重占比", cls: "num" },
+      { label: "累计占比", cls: "num" }
+    ], topRows, { minWidth: "760px", ariaLabel: "Top-N 分组排名列表" }));
+    panel.appendChild(rankBox);
+    return panel;
+  }
+
+  function renderTemplateDetailCard(game, tpl, report) {
+    const slotCounts = tpl.slotCounts || {};
+    const loopText = tpl.loopBoundEstimate !== null && tpl.loopBoundEstimate !== undefined
+      ? String(tpl.loopBoundEstimate)
+      : "—（loopBoundEstimate 为 null：未能静态确定循环上界，实例数回退静态出现次数）";
+    const card = el("div", { class: "detail-drawer", id: "template-drawer", role: "region", "aria-label": "模板详情抽屉" });
+
+    const head = el("div", { class: "drawer-head" }, [
+      el("div", null, [
+        el("div", { class: "dim small", text: (game.id || tpl.gameId || "") + " · 排名 #" + (tpl.rank !== undefined ? tpl.rank : "—") + " · " + (tpl.fragmentKind || "—") + (tpl.weightTag || "【估算】") }),
+        el("h3", { text: tpl.templateSourceId || "—" })
+      ]),
+      el("div", { class: "links-row", style: "margin:0" }, [
+        el("button", { class: "btn secondary", type: "button", "aria-label": "关闭模板详情抽屉", onclick: () => closeTemplateDrawer(game.id), text: "关闭详情 ✕" })
+      ])
+    ]);
+    card.appendChild(head);
+    card.appendChild(rawLinks(report, "原始 JSON 中包含完整字段；下方仅展示 JSON 真实存在的字段，无值显示「—」。"));
+
+    card.appendChild(kvList([
+      ["源码位置 file / startLine / startColumn", (tpl.file || "—") + " : " + (tpl.startLine !== undefined ? tpl.startLine : "—") + " : " + (tpl.startColumn !== undefined ? tpl.startColumn : "—")],
+      ["骨架元素数 skeletonElementCount", formatNum(tpl.skeletonElementCount)],
+      ["估算实例数 estimatedInstances", formatNum(tpl.estimatedInstances) + "（" + (tpl.weightTag || "【估算】") + "）"],
+      ["实例估算依据 instanceEstimateBasis", tpl.instanceEstimateBasis || "—"],
+      ["loopBoundEstimate（静态循环上界）", loopText],
+      ["loopBoundSource（依据来源说明）", tpl.loopBoundSource || "—"],
+      ["loopBoundRange（保守区间）", tpl.loopBoundRange ? "lower=" + String(tpl.loopBoundRange.lower) + "，upper=" + (tpl.loopBoundRange.upper === null || tpl.loopBoundRange.upper === undefined ? "null（无静态上界）" : String(tpl.loopBoundRange.upper)) : "—"],
+      ["loopKind / loopSourceText", (tpl.loopKind || "—") + " / " + (tpl.loopSourceText || "—")],
+      ["三档节点覆盖估算（estimatedNodes / occurrenceNodes / lowerBoundNodes）", formatNum(tpl.estimatedNodes) + " / " + formatNum(tpl.occurrenceNodes) + " / " + formatNum(tpl.lowerBoundNodes)],
+      ["是否子模板 isChildTemplate", tpl.isChildTemplate === true ? "是（childTemplate：嵌套在插值/拼接内的子片段）" : (tpl.isChildTemplate === false ? "否" : "—（字段缺失）")],
+      ["父模板 parentTemplateSourceId", tpl.parentTemplateSourceId || "—（无父模板 / 顶层片段）"],
+      ["外部依赖数 externalDepsCount", formatNum(tpl.externalDepsCount)],
+      ["伪元素数 / 列表", formatNum(tpl.pseudoElementCount) + " / " + (Array.isArray(tpl.pseudoElements) && tpl.pseudoElements.length ? tpl.pseudoElements.join(", ") : "—")],
+      ["tagShapeKey（纯 tag 骨架）", tpl.tagShapeKey || "—"],
+      ["componentShapeKey（形态哈希）", tpl.componentShapeKey || "—"]
+    ]));
+
+    card.appendChild(el("h4", { text: "componentShapeSignature（tag + 静态 class 签名）" }));
+    card.appendChild(el("div", { class: "code-box", text: tpl.componentShapeSignature || "—（该模板未提供 componentShapeSignature）" }));
+
+    card.appendChild(el("h4", { text: "槽位详情 slotCounts（T/A/C/S/F = Text / Attr / Class / Style / Fragment）" }));
+    const pills = el("div", { class: "slot-pills" });
+    for (const [fullName, shortName, desc] of SLOT_META) {
+      const val = slotCounts[fullName];
+      pills.appendChild(el("span", { class: "slot-pill", text: shortName + " " + (val !== undefined ? val : "—") + " · " + desc, title: fullName + "：" + (val !== undefined ? val : "字段缺失") }));
+    }
+    card.appendChild(pills);
+    card.appendChild(el("div", { class: "small muted", text: "槽位总数 slotTotal = " + (tpl.slotTotal !== undefined ? tpl.slotTotal : "—") + "；各槽位含义：TextSlot 文本插值、AttrSlot 属性插值、ClassSlot class 插值、StyleSlot style 插值、FragmentSlot HTML 片段插值。" }));
+
+    const detailGrid = el("div", { class: "detail-grid" });
+    detailGrid.appendChild(codeBlock(tpl.loopBoundEvidence, "循环边界证据 loopBoundEvidence（字段无值显示 —）"));
+    detailGrid.appendChild(codeBlock(tpl.hostContexts, "宿主上下文 hostContexts"));
+    detailGrid.appendChild(codeBlock(tpl.variationEvidence, "槽位演化示例 variationEvidence（直接取自 JSON）"));
+    const ext = tpl.externalDeps || {};
+    detailGrid.appendChild(codeBlock({
+      matchedRuleCount: ext.matchedRuleCount,
+      externalAncestorClasses: ext.externalAncestorClasses,
+      rootStateClasses: ext.rootStateClasses,
+      nthChildSelectors: ext.nthChildSelectors,
+      cssVarsUsed: ext.cssVarsUsed
+    }, "外部 CSS 依赖摘要 externalDeps（externalDepsCount 为各项集合与伪元素之和，非简单 matchedRuleCount）"));
+    card.appendChild(detailGrid);
+    return card;
+  }
+
+  function closeTemplateDrawer(gameId) {
+    const target = formatRoute({ page: "game", gameId: gameId });
+    if (location.hash !== target) {
+      navigateTo(target, { keepScroll: true });
+    }
+  }
+
+  function renderTemplatesPanel(game, report, route) {
+    const key = game.id;
+    if (!state.filters[key]) state.filters[key] = { query: "", pseudoOnly: false, slotsOnly: false };
+    const f = state.filters[key];
+    const all = Array.isArray(game.topTemplates) ? game.topTemplates : [];
+    const filtered = filterTemplates(all, f);
+    const selectedId = route.page === "template" && route.gameId === game.id ? route.templateSourceId : null;
+    const selectedTpl = selectedId ? all.find((t) => t.templateSourceId === selectedId) : null;
+
+    const panel = el("section", { class: "panel", id: "templates-panel" }, [
+      el("h3", { text: "Top 源码模板 ID 排行（静态【估算】）" }),
+      el("p", { class: "panel-sub", text: "源报告 topTemplates 展示上限 topListLimit = " + formatNum(game.topListLimit) + "，可列出模板总数 topTemplatesTotalAvailable = " + formatNum(game.topTemplatesTotalAvailable) + "，当前已载入 " + all.length + " 条（未截断部分见原始 m0a-results.json）。点击任意模板行在下方展开完整详情（或直接进入 #/template/<gameId>/<templateSourceId> 深链）。" })
+    ]);
+
+    const searchInput = el("input", {
+      type: "search",
+      id: "template-filter",
+      placeholder: "按 templateSourceId 或文件路径包含过滤…",
+      value: f.query,
+      "aria-label": "按 templateSourceId 字符串包含过滤模板",
+      oninput: (ev) => {
+        f.query = ev.target.value;
+        updateTemplateRowsOnly(game, report, selectedId);
+      }
+    });
+    const pseudoBox = el("input", {
+      type: "checkbox",
+      id: "filter-pseudo",
+      checked: f.pseudoOnly ? true : null,
+      "aria-label": "仅显示含伪元素的模板",
+      onchange: (ev) => {
+        f.pseudoOnly = ev.target.checked;
+        updateTemplateRowsOnly(game, report, selectedId);
+      }
+    });
+    const slotBox = el("input", {
+      type: "checkbox",
+      id: "filter-slots",
+      checked: f.slotsOnly ? true : null,
+      "aria-label": "仅显示槽位非空的模板",
+      onchange: (ev) => {
+        f.slotsOnly = ev.target.checked;
+        updateTemplateRowsOnly(game, report, selectedId);
+      }
+    });
+    panel.appendChild(el("div", { class: "filters", role: "search", "aria-label": "模板筛选条件" }, [
+      el("label", { class: "field" }, ["关键词包含", searchInput]),
+      el("label", { class: "field" }, [pseudoBox, "仅伪元素非空"]),
+      el("label", { class: "field" }, [slotBox, "仅槽位非空（slotTotal>0）"]),
+      el("span", { class: "count-line", id: "filter-count", text: "显示 " + filtered.length + " / " + all.length + " 条" })
+    ]));
+
+    panel.appendChild(el("div", { id: "template-table-holder" }));
+    const holder = panel.querySelector("#template-table-holder");
+    renderTemplateRowsInto(holder, game, report, filtered, selectedId);
+
+    if (selectedId && !selectedTpl) {
+      panel.appendChild(el("div", { class: "alert-warn", style: "margin-top:12px" }, [
+        el("strong", { text: "未在当前游戏 topTemplates 列表中找到 templateSourceId：" + selectedId + "（源报告仅保留 topListLimit 条，完整列表见原始 JSON）。" })
+      ]));
+    } else if (selectedTpl) {
+      panel.appendChild(renderTemplateDetailCard(game, selectedTpl, report, true));
+    }
+    return panel;
+  }
+
+  function buildTemplateRows(game, report, filtered, selectedId) {
+    const all = Array.isArray(game.topTemplates) ? game.topTemplates : [];
+    return filtered.map((t) => {
+      const isSelected = selectedId && t.templateSourceId === selectedId;
+      const slotCounts = t.slotCounts || {};
+      const slotStr = SLOT_META.map(([full, shortName]) => shortName + (slotCounts[full] || 0)).join("/");
+      const open = () => openTemplateDetail(game.id, t.templateSourceId);
+      return el("tr", {
+        class: "row-link" + (isSelected ? " selected" : ""),
+        tabindex: "0",
+        "aria-selected": isSelected ? "true" : "false",
+        "data-template-id": t.templateSourceId || "",
+        "aria-label": "展开模板详情 " + (t.templateSourceId || ""),
+        onclick: open,
+        onkeydown: (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            open();
+          }
+        }
+      }, [
+        el("td", { class: "num", text: String(t.rank !== undefined ? t.rank : "—") }),
+        el("td", null, [
+          el("div", { class: "id-text", text: t.templateSourceId || "—" }),
+          el("span", { class: "cell-sub", text: (t.file || "—") + ":" + (t.startLine !== undefined ? t.startLine : "—") + (t.isChildTemplate ? " · 子模板" : "") })
+        ]),
+        el("td", { class: "num", text: formatNum(t.skeletonElementCount) }),
+        el("td", null, [
+          el("span", { class: "mono", text: formatNum(t.estimatedInstances) + "【估算】" }),
+          el("span", { class: "cell-sub", text: t.loopBoundEstimate !== null && t.loopBoundEstimate !== undefined ? "loopBound=" + t.loopBoundEstimate + (t.loopKind ? " (" + t.loopKind + ")" : "") : "loopBound=— 回退静态出现次数" })
+        ]),
+        el("td", { class: "num", text: formatNum(t.estimatedNodes) + " / " + formatNum(t.occurrenceNodes) + " / " + formatNum(t.lowerBoundNodes) }),
+        el("td", { class: "num", text: (t.slotTotal !== undefined ? t.slotTotal : "—") + " · " + slotStr, title: JSON.stringify(slotCounts) }),
+        el("td", { class: "num", text: formatNum(t.externalDepsCount) }),
+        el("td", { class: "num", text: formatNum(t.pseudoElementCount) })
+      ]);
+    });
+  }
+
+  function renderTemplateRowsInto(holder, game, report, filtered, selectedId) {
+    holder.textContent = "";
+    holder.appendChild(tableWrap([
+      { label: "rank", cls: "num" },
+      "templateSourceId / file:line",
+      { label: "骨架元素", cls: "num" },
+      "估算实例数与 loopBound 依据",
+      { label: "节点估算 三档 (估/现/下)", cls: "num", title: "estimatedNodes / occurrenceNodes / lowerBoundNodes" },
+      { label: "槽位 T/A/C/S/F", cls: "num" },
+      { label: "外部依赖", cls: "num" },
+      { label: "伪元素", cls: "num" }
+    ], buildTemplateRows(game, report, filtered, selectedId), { minWidth: "980px", ariaLabel: game.id + " Top 源码模板排行（可横向滚动）" }));
+  }
+
+  function updateTemplateRowsOnly(game, report, selectedId) {
+    const holder = document.getElementById("template-table-holder");
+    const countEl = document.getElementById("filter-count");
+    if (!holder || !countEl) return;
+    const f = state.filters[game.id] || { query: "", pseudoOnly: false, slotsOnly: false };
+    const filtered = filterTemplates(game.topTemplates, f);
+    countEl.textContent = "显示 " + filtered.length + " / " + (game.topTemplates || []).length + " 条";
+    renderTemplateRowsInto(holder, game, report, filtered, selectedId);
+  }
+
+  function openTemplateDetail(gameId, templateSourceId) {
+    const hash = templateHref(gameId, templateSourceId);
+    if (location.hash === hash) return;
+    navigateTo(hash, { keepScroll: true });
+  }
+
+  function renderComponentShapesPanel(game) {
+    const shapes = Array.isArray(game.componentShapes) ? game.componentShapes : [];
+    const keyCount = (game.coverageByKey && game.coverageByKey.tagShapeKey && game.coverageByKey.tagShapeKey.estimated && game.coverageByKey.tagShapeKey.estimated.groupCount);
+    const compCount = (game.coverageByKey && game.coverageByKey.componentShapeKey && game.coverageByKey.componentShapeKey.estimated && game.coverageByKey.componentShapeKey.estimated.groupCount);
+    const panel = el("section", { class: "panel", id: "component-shapes" }, [
+      el("h3", { text: "组件形态对照 componentShapes（" + shapes.length + " 组）" }),
+      el("p", { class: "panel-sub", text: "为什么 tag 骨架会虚高：tagShapeKey 忽略 class / 属性 / 文本，只保留 tag 层级，把结构相同但类名与用途不同的模板并成同一组（该游戏 tagShapeKey " + formatNum(keyCount) + " 组 vs componentShapeKey " + formatNum(compCount) + " 组）。componentShapeSignature 为「tag + 排序静态 class」，槽位分化（slotTotalVariantsAcrossMembers）显示同一形态成员之间槽位数的分布。" })
+    ]);
+    const rows = shapes.map((c) => {
+      const slots = c.slots || {};
+      const slotStr = SLOT_META.map(([full, s]) => s + (slots[full] || 0)).join("/");
+      const variants = Array.isArray(c.slotTotalVariantsAcrossMembers) ? c.slotTotalVariantsAcrossMembers.join(", ") : "—";
+      const members = Array.isArray(c.templateSourceIds) ? c.templateSourceIds : [];
+      const memberTemplates = (game.topTemplates || []).filter((t) => members.indexOf(t.templateSourceId) !== -1);
+      const estInstances = memberTemplates.reduce((sum, t) => sum + (Number(t.estimatedInstances) || 0), 0);
+      return el("tr", null, [
+        el("td", { class: "id-text", text: c.componentShapeKey || "—" }),
+        el("td", null, [
+          el("div", { class: "id-text", text: c.componentShapeSignature || "—" }),
+          el("span", { class: "cell-sub", text: "tagShape: " + (Array.isArray(c.tagShapeKeys) ? c.tagShapeKeys.join(" | ") : "—") })
+        ]),
+        el("td", { class: "num" }, [
+          el("div", { text: "片段 " + formatNum(c.fragmentCount) }),
+          el("span", { class: "cell-sub", text: "估算实例 " + formatNum(estInstances) + "【估算】" })
+        ]),
+        el("td", null, [el("div", { class: "mono", text: (c.slotTotal !== undefined ? c.slotTotal : "—") + " · " + slotStr }), el("span", { class: "cell-sub", text: "成员槽位总数取值: [" + variants + "]" })]),
+        el("td", null, [el("div", { class: "id-text", text: members.length ? members.join("；") : "—" })])
+      ]);
+    });
+    panel.appendChild(tableWrap([
+      "componentShapeKey",
+      "componentShapeSignature（tag + 静态 class）",
+      { label: "片段数（实例来源片段）", cls: "num" },
+      { label: "槽位分化 T/A/C/S/F", cls: "num" },
+      "成员 templateSourceIds"
+    ], rows, { minWidth: "980px", ariaLabel: game.id + " 组件形态对照表" }));
+    return panel;
+  }
+
+  function renderChildTemplatesPanel(game) {
+    const children = Array.isArray(game.childTemplates) ? game.childTemplates : [];
+    const panel = el("section", { class: "panel", id: "child-templates-panel" }, [
+      el("h3", { text: "循环子模板 childTemplates（" + children.length + "）" }),
+      el("p", { class: "panel-sub", text: "嵌套在 ${expr} 或字符串拼接操作数内、独立提取的子模板；loopBoundEstimate 为静态可证循环长度，null 表示未能静态确定（实例外推保守处理）。" })
+    ]);
+    const rows = children.map((c) => el("tr", null, [
+      el("td", null, [el("a", { href: templateHref(game.id, c.templateSourceId), class: "id-text", text: c.templateSourceId || "—" }), el("span", { class: "cell-sub", text: (c.file || "—") + ":" + (c.startLine || "—") })]),
+      el("td", { class: "num", text: formatNum(c.skeletonElementCount) }),
+      el("td", { class: "num", text: formatNum(c.estimatedInstances) }),
+      el("td", { class: "num", text: c.loopBoundEstimate === null || c.loopBoundEstimate === undefined ? "—（null）" : String(c.loopBoundEstimate) }),
+      el("td", { class: "id-text", text: (c.loopKind || "—") + " · " + (c.loopSourceText || "—") }),
+      el("td", { class: "small muted", text: c.loopBoundSource || "—" })
+    ]));
+    panel.appendChild(tableWrap([
+      "templateSourceId",
+      { label: "骨架元素", cls: "num" },
+      { label: "估算实例", cls: "num" },
+      { label: "loopBoundEstimate", cls: "num" },
+      "循环类型与源码",
+      "loopBoundSource 依据"
+    ], rows, { minWidth: "960px", ariaLabel: "循环子模板列表" }));
+    return panel;
+  }
+
+  function renderGamePage(report, route) {
+    const game = findGame(report, route.gameId);
+    const frag = document.createDocumentFragment();
+    if (!game) {
+      frag.appendChild(el("div", { class: "error-box" }, [el("h2", { text: "未找到游戏数据" }), el("p", { text: "report.json 中没有游戏列表。" })]));
+      return frag;
+    }
+
+    if (route.gameId && route.gameId !== game.id) {
+      frag.appendChild(el("div", { class: "alert-warn" }, [
+        el("strong", { text: "提示：URL 中的游戏 ID「" + route.gameId + "」不在 M0a 审计游戏列表中，已回退展示 " + game.id + "。" })
+      ]));
+    }
+
+    frag.appendChild(el("div", { class: "page-head" }, [
+      el("h2", { text: "M0a 模板审计 · " + game.id }),
+      el("p", { text: "口径与权重均为源报告原样字段；所有节点数 / 实例数 / 覆盖率均为静态【估算】，未经 M0b 运行时实测。" })
+    ]));
+    frag.appendChild(renderGameTabs(report, game.id));
+
+    const sourcePanel = el("section", { class: "panel", id: "source-info-panel" }, [
+      el("h3", { text: "源码入口、版本与工作区状态" })
+    ]);
+    const buildEntries = Array.isArray(game.buildEntries) ? game.buildEntries : [];
+    sourcePanel.appendChild(kvList([
+      ["lowpoly / HTML 入口", (game.entry || "—") + " / " + (game.htmlEntry || "—")],
+      ["生产源码入口 primaryBuildEntry", game.primaryBuildEntry || "—"],
+      ["esbuild 构建入口 buildEntries", buildEntries.length ? buildEntries.map((b) => (b.entry || "—") + " → " + (b.outfile || "—") + (b.entryExists === false ? "（入口不存在）" : "")).join("；") : "—"],
+      ["gitCommit（完整）", game.gitCommit || game.gitCommitError || "—"],
+      ["gitCommit 短 sha", shortSha(game.gitCommit, 12)],
+      ["工作区状态 sourceTreeDirty", game.sourceTreeDirty === false ? "干净（false，与 HEAD 一致）" : (game.sourceTreeDirty === true ? "有未提交改动（true）：" + (game.dirtySourceEntries || []).join(", ") : "—")],
+      ["候选源码文件数 candidateFilesCount", formatNum(game.candidateFilesCount)],
+      ["CSS 文件 cssFiles", Array.isArray(game.cssFiles) && game.cssFiles.length ? game.cssFiles.join("，") : "—（无外部 CSS 文件）"],
+      ["源码目录 sourceDirs", Array.isArray(game.sourceDirs) ? game.sourceDirs.join("，") : "—"],
+      ["排除的顶层目录", Array.isArray(game.excludedTopLevelDirs) ? game.excludedTopLevelDirs.join("，") : "—"]
+    ]));
+    if (Array.isArray(game.manifestNotes) && game.manifestNotes.length) {
+      const ul = el("ul", { class: "clean" });
+      game.manifestNotes.forEach((n) => ul.appendChild(el("li", { text: n })));
+      sourcePanel.appendChild(el("h4", { text: "入口解析说明 manifestNotes" }));
+      sourcePanel.appendChild(ul);
+    }
+    const filesFold = el("details", { class: "fold" }, [el("summary", { text: "展开候选源码文件清单 candidateFiles（" + (game.candidateFiles || []).length + "）与生产构建映射 scriptMappings" })]);
+    filesFold.appendChild(el("div", { class: "fold-body" }, [
+      codeBlock(game.candidateFiles, "candidateFiles"),
+      codeBlock(game.scriptMappings, "scriptMappings")
+    ]));
+    sourcePanel.appendChild(filesFold);
+    frag.appendChild(sourcePanel);
+    frag.appendChild(renderInnerHtmlPanel(game));
+    frag.appendChild(renderSourceContextPanel(game));
+    frag.appendChild(renderCoverageMatrix(game, game.id, report));
+    frag.appendChild(renderTemplatesPanel(game, report, route));
+    frag.appendChild(renderChildTemplatesPanel(game));
+    frag.appendChild(renderComponentShapesPanel(game));
+    frag.appendChild(rawLinksPanel(report));
+    return frag;
+  }
+
+  function rawLinksPanel(report) {
+    const p = el("section", { class: "panel" }, [
+      el("h3", { text: "原始报告入口" }),
+      el("p", { class: "panel-sub", text: "raw 指针自带内容哈希 ?v=（sha256 前 10 位）；内嵌预览 Markdown 时去掉 ?v= 部分再请求纯文本。" })
+    ]);
+    p.appendChild(rawLinks(report, "查看完整方法论与字段说明请打开 Markdown 报告"));
+    return p;
+  }
+
+  function renderRawPage(report) {
+    const source = report.source || {};
+    const m = report.methodology || {};
+    const raw = (report.m0a && report.m0a.raw) || {};
+    const frag = document.createDocumentFragment();
+
+    frag.appendChild(el("div", { class: "page-head" }, [
+      el("h2", { text: "原始报告与门禁口径" }),
+      el("p", { text: "本页展示 source 来源哈希、m0aSchema、方法论与 limitations 原文，并提供 M0A-REPORT.md 内嵌纯文本预览。" })
+    ]));
+
+    const sourcePanel = el("section", { class: "panel", id: "source-block" }, [
+      el("h3", { text: "数据来源 source（相对标签 + LF 规范字节 sha256）" })
+    ]);
+    sourcePanel.appendChild(kvList([
+      ["schemaVersion（看板契约）", report.schemaVersion || "—"],
+      ["m0aSchema（源报告 schema）", source.m0aSchema || "—"],
+      ["generatedAt / m0aGeneratedAt", (report.generatedAt || "—") + " / " + (source.m0aGeneratedAt || "—")],
+      ["typoraBaselineCommit（短 12 位）", shortSha(source.typoraBaselineCommit, 12) + "（完整：" + (source.typoraBaselineCommit || "—") + "）"],
+      ["sourceResultSha256（前 12 位）", shortSha(source.sourceResultSha256, 12) + "（完整：" + (source.sourceResultSha256 || "—") + "）"],
+      ["sourceReportMdSha256（前 12 位）", shortSha(source.sourceReportMdSha256, 12)],
+      ["auditCommit", source.auditCommit === null ? "null（无独立 commit 元数据，由 sourceResultSha256 锁定版本）" : String(source.auditCommit || "—")],
+      ["sourceReportRel", source.sourceReportRel || "—"],
+      ["sourceReportMdRel", source.sourceReportMdRel || "—"],
+      ["typoraBaselineRel", source.typoraBaselineRel || "—"]
+    ]));
+    sourcePanel.appendChild(rawLinks(report, "链接指向 data/raw/ 下的原样副本（LF 字节）"));
+    frag.appendChild(sourcePanel);
+
+    const methodPanel = el("section", { class: "panel", id: "methodology-panel" }, [
+      el("h3", { text: "方法摘要 methodSummary 与方法论 methodology" }),
+      el("p", { class: "muted small", text: report.methodSummary || "—" })
+    ]);
+    const methodKeys = Object.keys(m).filter((k) => k !== "limitations");
+    for (const k of methodKeys) {
+      const v = m[k];
+      const text = typeof v === "string" ? v : JSON.stringify(v, null, 2);
+      const fold = el("details", { class: "fold", open: k === "gate" }, [
+        el("summary", { text: "methodology." + k })
+      ]);
+      fold.appendChild(el("div", { class: "fold-body" }, [el("pre", { class: "code", tabindex: "0", text: text || "—" })]));
+      methodPanel.appendChild(fold);
+    }
+    methodPanel.appendChild(el("h4", { text: "方法局限 methodology.limitations（" + (Array.isArray(m.limitations) ? m.limitations.length : 0) + "）" }));
+    const limList = el("ul", { class: "clean", id: "limitations-list" });
+    for (const item of (Array.isArray(m.limitations) ? m.limitations : [])) {
+      limList.appendChild(el("li", { text: item }));
+    }
+    methodPanel.appendChild(limList);
+    frag.appendChild(methodPanel);
+
+    frag.appendChild(renderGateExplainer(report));
+
+    const mdPanel = el("section", { class: "panel", id: "raw-markdown-panel" }, [
+      el("h3", { text: "M0A-REPORT.md 原始 Markdown 内嵌查看" }),
+      el("p", { class: "panel-sub", text: "数据源指针：" + (raw.md || "—") + "（fetch 时去掉 ?v= 查询串，只请求本地同目录 data/raw/M0A-REPORT.md）" })
+    ]);
+    const mdHolder = el("div", { id: "raw-md-holder" });
+    const toggleBtn = el("button", {
+      class: "btn",
+      type: "button",
+      id: "load-raw-md-btn",
+      "aria-expanded": state.mdCache !== null ? "true" : "false",
+      text: state.mdCache !== null ? "收起内嵌 Markdown" : "加载并展开 M0A-REPORT.md 纯文本"
+    });
+    toggleBtn.addEventListener("click", () => {
+      if (state.mdCache !== null) {
+        state.mdCache = null;
+        renderView({ preserveScroll: true });
+        return;
+      }
+      loadRawMarkdown(report).then(() => renderView({ preserveScroll: true }));
+    });
+    mdPanel.appendChild(toggleBtn);
+
+    if (state.mdLoading) {
+      mdHolder.appendChild(el("p", { class: "muted", text: "正在读取原始 Markdown …" }));
+    } else if (state.mdError) {
+      mdHolder.appendChild(el("div", { class: "error-box" }, [el("p", { text: "读取 Markdown 失败：" + state.mdError })]));
+    } else if (state.mdCache !== null) {
+      mdHolder.appendChild(el("pre", { class: "code markdown-raw", id: "raw-md-pre", tabindex: "0", text: state.mdCache }));
+    }
+    mdPanel.appendChild(mdHolder);
+    frag.appendChild(mdPanel);
+
+    frag.appendChild(el("section", { class: "panel" }, [
+      el("h3", { text: "其他后续实验扩展位 experiments" }),
+      el("p", { class: "muted small", text: "当前 report.experiments 条目数：" + (Array.isArray(report.experiments) ? report.experiments.length : 0) + "（M0b / M1 / M2 / M3 实测实验尚未写入）。" })
+    ]));
+    return frag;
+  }
+
+  function loadRawMarkdown(report) {
+    const raw = (report.m0a && report.m0a.raw) || {};
+    const url = stripQuery(raw.md);
+    state.mdLoading = true;
+    state.mdError = null;
+    renderView({ preserveScroll: true });
+    return fetch(url, { cache: "no-cache" })
+      .then((res) => {
+        if (!res.ok) throw new Error("HTTP " + res.status + " " + res.statusText);
+        return res.text();
+      })
+      .then((text) => {
+        state.mdCache = text;
+        state.mdLoading = false;
+      })
+      .catch((err) => {
+        state.mdLoading = false;
+        state.mdError = err && err.message ? err.message : String(err);
+      });
+  }
+
+  function renderView(opts) {
+    const o = opts || {};
+    const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    const view = document.getElementById("view");
+    if (!view) return;
+    view.textContent = "";
+    renderMeta(state.report);
+    renderNav(state.route, state.report);
+
+    if (!state.report) {
+      if (state.loadError) {
+        const retry = el("button", { class: "btn", type: "button", id: "retry-btn", text: "重试读取 data/report.json" });
+        retry.addEventListener("click", () => loadReport());
+        view.appendChild(el("div", { class: "error-box", role: "alert", id: "load-error" }, [
+          el("h2", { text: "无法加载看板数据 data/report.json" }),
+          el("p", { text: "错误原因：" + state.loadError }),
+          el("p", { class: "muted small", text: "请确认已通过本地 HTTP 服务（例如 npm run build 后伺服 site/）打开本页面，且 data/report.json 已生成。" }),
+          retry
+        ]));
+      } else {
+        view.appendChild(el("div", { class: "empty", text: "正在读取 data/report.json …" }));
+      }
+      return;
+    }
+
+    if (state.route.page === "raw") view.appendChild(renderRawPage(state.report));
+    else if (state.route.page === "template" || state.route.page === "game") view.appendChild(renderGamePage(state.report, state.route));
+    else view.appendChild(renderOverview(state.report));
+
+    if (o.preserveScroll || o.keepScroll) {
+      window.scrollTo(0, scrollY);
+    }
+  }
+
+  function navigateTo(hash, opts) {
+    const target = hash.charAt(0) === "#" ? hash : "#" + hash;
+    if (opts && opts.replace) history.replaceState(null, "", target);
+    else if (location.hash !== target) location.hash = target;
+    else renderView({ preserveScroll: Boolean(opts && opts.keepScroll) });
+  }
+
+  function loadReport() {
+    state.loading = true;
+    state.loadError = null;
+    renderView({ preserveScroll: true });
+    return fetch("data/report.json", { cache: "no-cache" })
+      .then((res) => {
+        if (!res.ok) throw new Error("HTTP " + res.status + " " + res.statusText);
+        return res.json();
+      })
+      .then((data) => {
+        if (!data || typeof data !== "object" || !data.m0a) {
+          throw new Error("report.json 缺少 m0a 字段或不是合法对象");
+        }
+        state.report = data;
+        state.loading = false;
+        renderView({ preserveScroll: false });
+      })
+      .catch((err) => {
+        state.loading = false;
+        state.loadError = err && err.message ? err.message : String(err);
+        renderView({ preserveScroll: true });
+      });
+  }
+
+  function onRouteChange() {
+    const prevPage = state.route && state.route.page;
+    const prevGame = state.route && state.route.gameId;
+    state.route = parseRoute(location.hash);
+    const sameGame = prevGame === state.route.gameId && (prevPage === "game" || prevPage === "template");
+    renderView({ preserveScroll: sameGame });
+    if (typeof window !== "undefined") {
+      if (state.route.page === "template") {
+        const drawer = document.getElementById("template-drawer");
+        if (drawer && typeof drawer.scrollIntoView === "function") drawer.scrollIntoView({ block: "start", behavior: "auto" });
+      } else if (!sameGame) {
+        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      }
+    }
+  }
+
+  function boot() {
+    const exitBtn = document.getElementById("exit-btn");
+    if (exitBtn) {
+      exitBtn.addEventListener("click", () => {
+        if (window.parent !== window) {
+          window.parent.postMessage({ type: "lowpoly:exit" }, "*");
+        }
+      });
+    }
+    window.addEventListener("hashchange", onRouteChange);
+    if (!location.hash || location.hash === "#" || location.hash === "#/") {
+      history.replaceState(null, "", "#/overview");
+    }
+    state.route = parseRoute(location.hash);
+    renderView({ preserveScroll: true });
+    loadReport();
+  }
+
+  window.__auditLabTest = {
+    escapeHtml: escapeHtml,
+    formatPct: formatPct,
+    formatNum: formatNum,
+    coverageTone: coverageTone,
+    statusTone: statusTone,
+    parseRoute: parseRoute,
+    formatRoute: formatRoute,
+    filterTemplates: filterTemplates,
+    aggregateGroups: aggregateGroups,
+    stripQuery: stripQuery,
+    safeRawHref: safeRawHref
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();

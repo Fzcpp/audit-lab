@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Audit 实验看板 · 组件 IR 模板覆盖与门禁</title>
+<link rel="icon" href="cover.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css?v=dd3a492cd5">
+<script src="app.js?v=05c4c7106f" defer></script>
+<script src="cover.js?v=000f5989eb" defer></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <span class="dot" aria-hidden="true"></span>
+    <div>
+      <h1>Audit 实验看板</h1>
+      <p>组件 IR · 模板覆盖 · 门禁与实测 · 基准 原版 Chrome</p>
+    </div>
+  </div>
+  <div class="meta" id="meta" aria-label="报告元信息"></div>
+  <button class="chip exit-btn" id="exit-btn" type="button" aria-label="返回游戏厅">返回游戏厅</button>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <nav class="nav" id="nav" aria-label="主导航">
+      <div class="nav-group">
+        <div class="nav-label">看板分区</div>
+        <a class="nav-link" href="#/overview" data-nav="overview" aria-label="阶段总览"><span class="mark pass" aria-hidden="true"></span><span>① 阶段总览</span></a>
+        <a class="nav-link" href="#/m0a" data-nav="m0a-games" aria-label="M0a 模板审计"><span class="mark accent" aria-hidden="true"></span><span>② M0a 模板审计</span></a>
+        <a class="nav-link" href="#/raw" data-nav="raw" aria-label="原始报告与门禁口径"><span class="mark purple" aria-hidden="true"></span><span>③ 原始报告与门禁口径</span></a>
+      </div>
+      <div class="nav-group" id="nav-games" aria-label="M0a 游戏切换"></div>
+      <div class="nav-note">
+        <p>口径：源码静态扫描【估算】，非运行时实测；统一门以 <code>templateSourceId</code> 最保守 Top-50 判定。</p>
+      </div>
+    </nav>
+  </aside>
+  <main class="view" id="view" tabindex="-1" aria-label="看板主视图">
+    <div class="empty">正在读取 data/report.json …</div>
+  </main>
+</div>
+<noscript><p class="noscript">本看板需要启用 JavaScript 才能读取同目录 data/report.json。</p></noscript>
+</body>
+</html>

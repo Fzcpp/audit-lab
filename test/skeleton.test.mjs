@@ -48,9 +48,31 @@ test("lowpoly.json：对齐 schema 必填字段与看板元数据", () => {
   }
 });
 
-test("M18 不创建看板 UI（index.html/app.css/app.js 留给 M19）", () => {
+test("看板 UI 文件已落地（index.html/app.css/app.js 存在且结构完整、仅引用本地白名单资源）", () => {
   for (const file of ["index.html", "app.css", "app.js"]) {
-    assert.equal(existsSync(path.join(pkgRoot, file)), false, file + " 应由 M19 基于真实 data/report.json 实现");
+    assert.ok(existsSync(path.join(pkgRoot, file)), file + " 应已实现并存在");
+    assert.ok(read(file).trim().length > 0, file + " 不应为空");
+  }
+
+  const html = read("index.html");
+  assert.match(html, /<html\s+lang="zh-CN"/);
+  assert.match(html, /<title>[^<]*Audit 实验看板[^<]*<\/title>/);
+  assert.match(html, /<header\s+class="bar"/);
+  assert.match(html, /组件 IR · 模板覆盖 · 门禁与实测 · 基准 原版 Chrome/);
+  for (const id of ["meta", "exit-btn", "view", "nav"]) {
+    assert.ok(new RegExp("id=\"" + id + "\"").test(html), "index.html 应包含 id=\"" + id + "\"");
+  }
+
+  const urls = [];
+  for (const match of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) urls.push(match[1]);
+  assert.ok(urls.length >= 3, "index.html 应声明样式与脚本引用");
+  for (const url of urls) {
+    const allowed =
+      /^app\.css\?v=[a-f0-9]{10}$/.test(url) ||
+      /^(?:app|cover)\.js\?v=[a-f0-9]{10}$/.test(url) ||
+      url === "cover.svg" ||
+      /^#\/(?:overview|m0a|raw)?$/.test(url);
+    assert.ok(allowed, "index.html 包含非白名单链接：" + url);
   }
 });
 
