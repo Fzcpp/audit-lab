@@ -96,7 +96,8 @@
       "gateSource": "audit/docs/06-QUALITY-GATES-AND-MILESTONES.md §8",
       "evidenceStatus": "measured",
       "experimentIds": [
-        "m0b-runtime-sampling"
+        "m0b-runtime-sampling",
+        "m0b-four-blocks-baseline"
       ],
       "evidenceSummary": "对应已接入实验的实测数据文件已到位；阶段 status 保持 pending，待统一硬门全部验收后再改为 done（未运行/待实测子项见 experiments）。"
     },
@@ -13293,6 +13294,51 @@
           "sourceRel": "../audit/reports/divergences/results.json",
           "sha256": "6d3d0d9248293e0f6319694d3363dcae29d76b2a5d52310ee4514fbe8d5c412c",
           "raw": "data/raw/experiments/divergences/results.json?v=6d3d0d9248"
+        }
+      ]
+    },
+    {
+      "id": "m0b-four-blocks-baseline",
+      "phase": "M0b",
+      "name": "c8b2f04 干净基线四块切屏与滚动重测",
+      "status": "prototype-measured",
+      "summary": "已收入 c8b2f04-four-blocks.json 基线四块重测数据（提取数值/布尔指标 21 项）；windowValid 与门禁判定以源 JSON 为准。",
+      "metrics": {
+        "windowValid": false,
+        "formalAttemptsExecuted": 2,
+        "formalAttemptsWindowValidTrue": 0,
+        "referenceSourceAttempt": 2,
+        "coldDeckFrameMsRefMedian": 76.85,
+        "coldBattleFrameMsRefMedian": 54.5,
+        "steadyDeckFrameMsRefMedian": 29.65,
+        "steadyBattleFrameMsRefMedian": 31.25,
+        "coldDeckSyncMsRefMedian": 13.45,
+        "coldBattleSyncMsRefMedian": 11.45,
+        "steadyDeckSyncMsRefMedian": 9.3,
+        "steadyBattleSyncMsRefMedian": 7.3,
+        "schemaVersion": 1,
+        "mission": "M34",
+        "name": "c8b2f04-four-blocks",
+        "commit": "c8b2f0486828f30492b4a9345bcd1f486a4a868e",
+        "shortCommit": "c8b2f04",
+        "generatedAt": "2026-12-24T12:05:48.411Z",
+        "status": "invalid-windows-reference-only",
+        "statusLabel": "连续两次正式窗 windowValid=false：全部读数仅作无效窗参考，不作为 M0b 干净基线或硬门通过证据",
+        "windowValidLabel": "无效窗仅参考（windowValid=false）",
+        "caveatsCount": 6,
+        "attemptsCount": 2
+      },
+      "artifacts": [
+        "data/raw/experiments/baseline/c8b2f04-four-blocks.json?v=30dd1bbe32"
+      ],
+      "caveats": [
+        "四块基线重测为 M0b 子项证据，不替代 M0b 其余 harness/GL/包装计数门"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/baseline/c8b2f04-four-blocks.json",
+          "sha256": "30dd1bbe327af345683af9f8299ce9205c6102afd3296047286467c651eaba14",
+          "raw": "data/raw/experiments/baseline/c8b2f04-four-blocks.json?v=30dd1bbe32"
         }
       ]
     }
