@@ -1,0 +1,9 @@
+node_modules/
+site/
+*.log
+*.tmp
+.DS_Store
+
+# data/ 与 tools/ 必须入库（列在此处仅作提醒，不要取消注释）
+# data/
+# tools/
