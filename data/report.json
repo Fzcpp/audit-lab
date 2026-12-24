@@ -105,15 +105,15 @@
       "id": "M1",
       "name": "显式 mountIR API 原型",
       "status": "pending",
-      "summary": "在靶子页通过显式 mountIR API 挂载 IR 组件原型，验证保留态实例合批与槽位 L1 更新，完成 DPR=1/2 双测与对原版 Chrome 对拍。 证据进度：部分实测证据到位，仍有子项未运行/待实测。",
+      "summary": "在靶子页通过显式 mountIR API 挂载 IR 组件原型，验证保留态实例合批与槽位 L1 更新，完成 DPR=1/2 双测与对原版 Chrome 对拍。 证据进度：对应已接入实验的实测数据文件已到位。",
       "gateTarget": "冷挂载峰值 frameMs ≤20ms；DPR=1/2 双测；定宽数值 HUD 槽 L1 更新 kernel_step=0、measureText=0、单槽 JS ≤0.05ms；盒 ≤0.5px、paint ≤0.5%、blob ≤16、inkMass ≤0.15、ink ≤0.5（golden 仅来自原版 Chrome）；内部两臂停稳 delta>4=0 / maxDelta≤2；真实 GL draw 对战无实时 backdrop ≤40、2 个实时 backdrop ≤120、卡组滚动预烘 ≤45 / 实时 ≤100；卡组滚动 CPU drawMs 均值 实时 ≤2.2ms / 预烘 ≤1.0ms（同报 gpuMs 与帧间隔 p95）。",
       "gateSource": "audit/docs/06-QUALITY-GATES-AND-MILESTONES.md §2.3、§8",
-      "evidenceStatus": "partial",
+      "evidenceStatus": "measured",
       "experimentIds": [
         "m1-batch-prototype",
         "m1-mountir-prototype"
       ],
-      "evidenceSummary": "部分实测证据到位，仍有子项未运行/待实测；阶段 status 保持 pending，待统一硬门全部验收后再改为 done（未运行/待实测子项见 experiments）。"
+      "evidenceSummary": "对应已接入实验的实测数据文件已到位；阶段 status 保持 pending，待统一硬门全部验收后再改为 done（未运行/待实测子项见 experiments）。"
     },
     {
       "id": "M2",
@@ -13247,14 +13247,78 @@
       "id": "m1-mountir-prototype",
       "phase": "M1",
       "name": "M1 mountIR 显式挂载原型实测",
-      "status": "pending",
-      "summary": "M1 mountIR 显式挂载原型未运行/待实测（缺少 reports/mountir/mountir-results.json）。",
-      "metrics": {},
-      "artifacts": [],
-      "caveats": [
-        "未找到 reports/mountir/mountir-results.json，未运行/待实测"
+      "status": "prototype-measured",
+      "summary": "mountIR 原型结果已收入（结构化 JSON 可用，提取数值/计数指标 4 项、数组计数 1 项）；详细口径见原始报告链接。",
+      "metrics": {
+        "generatedAt": "2026-12-24T13:17:29.178Z",
+        "chromeExecutable": "playwright-default",
+        "browserVersion": "140.0.7339.16",
+        "prototypeFunctionalAllPass": true,
+        "prototypeFunctionalChecksCount": 31
+      },
+      "artifacts": [
+        "data/raw/experiments/mountir/MOUNTIR-PROTOTYPE-REPORT.md?v=297602b58f",
+        "data/raw/experiments/mountir/mountir-results.json?v=fd2f811787",
+        "data/raw/experiments/mountir/screenshots/dpr1-initial.png?v=745f4cf8c2",
+        "data/raw/experiments/mountir/screenshots/dpr1-scroll-end.png?v=9eff0d815b",
+        "data/raw/experiments/mountir/screenshots/dpr1-updated.png?v=dadaabdd06",
+        "data/raw/experiments/mountir/screenshots/dpr2-initial.png?v=ead86531de",
+        "data/raw/experiments/mountir/screenshots/dpr2-scroll-end.png?v=7f23df6aa2",
+        "data/raw/experiments/mountir/screenshots/dpr2-updated.png?v=a7e90ec486"
       ],
-      "artifactSources": []
+      "caveats": [
+        "mountIR 原型指标摘自源 JSON，完整 M1 门禁是否通过以源报告 verdict 与统一门文档为准"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/mountir/MOUNTIR-PROTOTYPE-REPORT.md",
+          "sha256": "297602b58f906e7638fe1a6f8b766acd1d24b3e690d92a9e9e470078f6f8b6aa",
+          "raw": "data/raw/experiments/mountir/MOUNTIR-PROTOTYPE-REPORT.md?v=297602b58f"
+        },
+        {
+          "sourceRel": "../audit/reports/mountir/mountir-results.json",
+          "sha256": "fd2f81178769b86f1fb84e8cfa9caf4707bff4ad387efa3e91e85965c3d2bbad",
+          "raw": "data/raw/experiments/mountir/mountir-results.json?v=fd2f811787"
+        },
+        {
+          "sourceRel": "../audit/reports/mountir/screenshots/dpr1-initial.png",
+          "sha256": "745f4cf8c229e5b003035e454d6ee48d879999e380807c993b540eb087041242",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr1-initial.png?v=745f4cf8c2"
+        },
+        {
+          "sourceRel": "../audit/reports/mountir/screenshots/dpr1-scroll-end.png",
+          "sha256": "9eff0d815bdf341f80584916541d9c17084b5e5c0323caf11b7e6745cbfff848",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr1-scroll-end.png?v=9eff0d815b"
+        },
+        {
+          "sourceRel": "../audit/reports/mountir/screenshots/dpr1-updated.png",
+          "sha256": "dadaabdd0697e8cf58d06fcb15e501e4890eab708ab89ee754b6b285df002c07",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr1-updated.png?v=dadaabdd06"
+        },
+        {
+          "sourceRel": "../audit/reports/mountir/screenshots/dpr2-initial.png",
+          "sha256": "ead86531de5aa7c20848996fe316c892feb3454c49fa115839eb55e0403c7eae",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr2-initial.png?v=ead86531de"
+        },
+        {
+          "sourceRel": "../audit/reports/mountir/screenshots/dpr2-scroll-end.png",
+          "sha256": "7f23df6aa25b8e6bf013f4ead7890897d3248c5b14051eaade95a3d27a65c8f5",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr2-scroll-end.png?v=7f23df6aa2"
+        },
+        {
+          "sourceRel": "../audit/reports/mountir/screenshots/dpr2-updated.png",
+          "sha256": "a7e90ec486b6ae239796511b955cecb813153fa04c3088c9fd0e49a904a7092a",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr2-updated.png?v=a7e90ec486"
+        }
+      ],
+      "images": {
+        "reports/mountir/screenshots/dpr1-initial.png": "data/raw/experiments/mountir/screenshots/dpr1-initial.png?v=745f4cf8c2",
+        "reports/mountir/screenshots/dpr1-scroll-end.png": "data/raw/experiments/mountir/screenshots/dpr1-scroll-end.png?v=9eff0d815b",
+        "reports/mountir/screenshots/dpr1-updated.png": "data/raw/experiments/mountir/screenshots/dpr1-updated.png?v=dadaabdd06",
+        "reports/mountir/screenshots/dpr2-initial.png": "data/raw/experiments/mountir/screenshots/dpr2-initial.png?v=ead86531de",
+        "reports/mountir/screenshots/dpr2-scroll-end.png": "data/raw/experiments/mountir/screenshots/dpr2-scroll-end.png?v=7f23df6aa2",
+        "reports/mountir/screenshots/dpr2-updated.png": "data/raw/experiments/mountir/screenshots/dpr2-updated.png?v=a7e90ec486"
+      }
     },
     {
       "id": "divergences-live-results",
