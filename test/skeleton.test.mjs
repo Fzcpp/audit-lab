@@ -71,7 +71,7 @@ test("看板 UI 文件已落地（index.html/app.css/app.js 存在且结构完�
       /^app\.css\?v=[a-f0-9]{10}$/.test(url) ||
       /^(?:app|cover)\.js\?v=[a-f0-9]{10}$/.test(url) ||
       url === "cover.svg" ||
-      /^#\/(?:overview|m0a|raw)?$/.test(url);
+      /^#\/(?:overview|m0a|m0b|experiments|raw)?$/.test(url);
     assert.ok(allowed, "index.html 包含非白名单链接：" + url);
   }
 });

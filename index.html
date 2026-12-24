@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Audit 实验看板 · 组件 IR 模板覆盖与门禁</title>
 <link rel="icon" href="cover.svg" type="image/svg+xml">
-<link rel="stylesheet" href="app.css?v=dd3a492cd5">
-<script src="app.js?v=05c4c7106f" defer></script>
+<link rel="stylesheet" href="app.css?v=4bd33ce4b9">
+<script src="app.js?v=cdb7b25050" defer></script>
 <script src="cover.js?v=000f5989eb" defer></script>
 </head>
 <body>
@@ -28,11 +28,13 @@
         <div class="nav-label">看板分区</div>
         <a class="nav-link" href="#/overview" data-nav="overview" aria-label="阶段总览"><span class="mark pass" aria-hidden="true"></span><span>① 阶段总览</span></a>
         <a class="nav-link" href="#/m0a" data-nav="m0a-games" aria-label="M0a 模板审计"><span class="mark accent" aria-hidden="true"></span><span>② M0a 模板审计</span></a>
-        <a class="nav-link" href="#/raw" data-nav="raw" aria-label="原始报告与门禁口径"><span class="mark purple" aria-hidden="true"></span><span>③ 原始报告与门禁口径</span></a>
+        <a class="nav-link" href="#/m0b" data-nav="m0b" aria-label="M0b 运行时实测"><span class="mark warn" aria-hidden="true"></span><span>③ M0b 运行时实测</span></a>
+        <a class="nav-link" href="#/experiments" data-nav="experiments" aria-label="实验与原型实测"><span class="mark accent" aria-hidden="true"></span><span>④ 实验与原型实测</span></a>
+        <a class="nav-link" href="#/raw" data-nav="raw" aria-label="原始报告与门禁口径"><span class="mark purple" aria-hidden="true"></span><span>⑤ 原始报告与门禁口径</span></a>
       </div>
       <div class="nav-group" id="nav-games" aria-label="M0a 游戏切换"></div>
       <div class="nav-note">
-        <p>口径：源码静态扫描【估算】，非运行时实测；统一门以 <code>templateSourceId</code> 最保守 Top-50 判定。</p>
+        <p>M0a 为源码静态扫描【估算】；M0b / 实验页区分「运行时实测计数」与「L1/L2/L3【估算】」。原型采样到位不等于阶段硬门通过。</p>
       </div>
     </nav>
   </aside>

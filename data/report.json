@@ -13254,6 +13254,47 @@
         "未找到 reports/mountir/mountir-results.json，未运行/待实测"
       ],
       "artifactSources": []
+    },
+    {
+      "id": "divergences-live-results",
+      "name": "typora 基线偏离动态复现结果",
+      "status": "prototype-measured",
+      "summary": "已收入 divergences/results.json（提取数值/布尔指标 19 项）；动态复现结论与逐项状态以源 JSON 原文为准。",
+      "metrics": {
+        "totalCases": 8,
+        "confirmedCases": 6,
+        "partialConfirmedCases": 0,
+        "notReproducedCases": 2,
+        "fixtureInvalidCases": 0,
+        "inconclusiveCases": 0,
+        "totalConfirmedChecks": 52,
+        "totalChecks": 93,
+        "totalFixtureInvalidChecks": 0,
+        "independentTotalChecks": 33,
+        "independentConfirmedChecks": 31,
+        "independentChromePassed": 33,
+        "independentDiagnosticsOnlyItems": 2,
+        "pageConfirmedCases": 6,
+        "pageNotReproducedCases": 2,
+        "overallConfirmedCases": 8,
+        "schemaVersion": 1,
+        "mission": "M33-audit-8-divergences-live-linux",
+        "generatedAt": "2026-12-24T11:57:38.259Z",
+        "casesCount": 8
+      },
+      "artifacts": [
+        "data/raw/experiments/divergences/results.json?v=6d3d0d9248"
+      ],
+      "caveats": [
+        "仅覆盖源文件已执行的复现用例；未执行用例不代表通过"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/divergences/results.json",
+          "sha256": "6d3d0d9248293e0f6319694d3363dcae29d76b2a5d52310ee4514fbe8d5c412c",
+          "raw": "data/raw/experiments/divergences/results.json?v=6d3d0d9248"
+        }
+      ]
     }
   ]
 }

@@ -89,6 +89,600 @@
     return clean;
   }
 
+  function safeLabAssetHref(pointer) {
+    if (typeof pointer !== "string" || !pointer) return "#";
+    if (pointer.indexOf("\\") !== -1 || pointer.indexOf("\0") !== -1) return "#";
+    if (pointer.charAt(0) === "/" || /^[A-Za-z]:/.test(pointer)) return "#";
+    const qIndex = pointer.indexOf("?");
+    const clean = qIndex === -1 ? pointer : pointer.slice(0, qIndex);
+    const query = qIndex === -1 ? "" : pointer.slice(qIndex);
+    if (query !== "" && !/^\?v=[a-f0-9]{4,64}$/.test(query)) return "#";
+    if (!/^data\/raw\/[A-Za-z0-9._/-]+$/.test(clean)) return "#";
+    const segments = clean.split("/");
+    if (segments.some((seg) => seg === "" || seg === "." || seg.indexOf("..") !== -1)) return "#";
+    if (!/^[A-Za-z0-9._/-]+$/.test(clean)) return "#";
+    return qIndex === -1 ? clean : clean + query;
+  }
+
+  function isPlainObject(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function numOrNull(value) {
+    if (value === null || value === undefined || value === "" || typeof value === "boolean") return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function strOr(value, fallback) {
+    if (typeof value === "string" && value) return value;
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+    return fallback === undefined ? "" : fallback;
+  }
+
+  function stringList(value) {
+    if (!Array.isArray(value)) return [];
+    return value
+      .filter((item) => item !== null && item !== undefined)
+      .map((item) => (typeof item === "string" ? item : JSON.stringify(item)))
+      .filter(Boolean);
+  }
+
+  function evidenceBadgeInfo(status, evidenceStatus) {
+    const ev = strOr(evidenceStatus, "");
+    const st = strOr(status, "pending");
+    if (st === "prototype-measured" || st === "measured" || ev === "measured") {
+      return {
+        tone: "pass",
+        statusLabel: st === "prototype-measured" ? "原型已实测 prototype-measured" : st + " · 实测数据已采集",
+        evidenceLabel: "实测齐备 measured"
+      };
+    }
+    if (st === "partial" || ev === "partial") {
+      return { tone: "warn", statusLabel: st + "（部分到位）", evidenceLabel: "部分实测 partial" };
+    }
+    if (st === "done") {
+      return { tone: "done", statusLabel: "已完成 done", evidenceLabel: ev ? "证据进度 " + ev : "已完成" };
+    }
+    return {
+      tone: statusTone(st),
+      statusLabel: st === "pending" ? "未运行/待实测 pending" : st,
+      evidenceLabel: ev === "pending" || !ev ? "未实测 pending" : "证据进度 " + ev
+    };
+  }
+
+  function m0bGameModel(gameId, rawGame) {
+    const g = isPlainObject(rawGame) ? rawGame : {};
+    const m = isPlainObject(g.metrics) ? g.metrics : {};
+    const samplingRaw = isPlainObject(g.sampling) ? g.sampling : {};
+    const domRaw = isPlainObject(g.domWrites) ? g.domWrites : {};
+    const ihRaw = isPlainObject(g.innerHtml) ? g.innerHtml : {};
+    const adjRaw = isPlainObject(g.insertAdjacentHtml) ? g.insertAdjacentHtml : {};
+    const writesByApi = isPlainObject(g.writesByApi) ? g.writesByApi : {};
+    const attribution = isPlainObject(g.attribution) ? g.attribution : {};
+    const coverage = isPlainObject(attribution.coverage) ? attribution.coverage : {};
+    const tierEstimate = isPlainObject(g.tierEstimate) ? g.tierEstimate : {};
+    const tierTotals = isPlainObject(tierEstimate.totals) ? tierEstimate.totals : {};
+    const tiersRaw = isPlainObject(tierEstimate.tiers) ? tierEstimate.tiers : {};
+    const healthRaw = isPlainObject(g.health) ? g.health : {};
+    const obsRaw = isPlainObject(g.mutationObserver) ? g.mutationObserver : {};
+
+    const badgeInfo = evidenceBadgeInfo(g.status, g.evidenceStatus);
+
+    const stepsTotal = numOrNull(samplingRaw.stepsTotal !== undefined ? samplingRaw.stepsTotal : m.stepsTotal);
+    const stepsPassed = numOrNull(samplingRaw.stepsPassed !== undefined ? samplingRaw.stepsPassed : m.stepsPassed);
+    const stepsCompletionRate = numOrNull(
+      samplingRaw.stepsCompletionRate !== undefined ? samplingRaw.stepsCompletionRate : m.stepsCompletionRate
+    );
+
+    const domCalls = numOrNull(domRaw.calls !== undefined ? domRaw.calls : m.domWriteCalls);
+    const domChanged = numOrNull(domRaw.changed !== undefined ? domRaw.changed : m.domWriteChanged);
+    const domChangeRate = numOrNull(domRaw.changeRate !== undefined ? domRaw.changeRate : m.domWriteChangeRate);
+
+    const cmShare = numOrNull(
+      m.componentMatchedWriteShare !== undefined
+        ? m.componentMatchedWriteShare
+        : (isPlainObject(coverage.componentMatched) ? coverage.componentMatched.writeShare : null)
+    );
+    const atmShare = numOrNull(
+      m.anyTemplateMatchedWriteShare !== undefined
+        ? m.anyTemplateMatchedWriteShare
+        : (isPlainObject(coverage.anyTemplateMatched) ? coverage.anyTemplateMatched.writeShare : null)
+    );
+
+    const tierDefs = [
+      ["L1", "L1 估算", "l1CallShare"],
+      ["L2", "L2 估算", "l2CallShare"],
+      ["L3", "L3 估算", "l3CallShare"]
+    ];
+    const tiers = tierDefs.map(([key, label, shareMetricKey]) => {
+      const t = isPlainObject(tiersRaw[key]) ? tiersRaw[key] : {};
+      const calls = numOrNull(t.calls !== undefined ? t.calls : tierTotals[key.toLowerCase() + "Calls"]);
+      const changed = numOrNull(t.changed !== undefined ? t.changed : tierTotals[key.toLowerCase() + "Changed"]);
+      const shareOfCalls = numOrNull(t.shareOfCalls !== undefined ? t.shareOfCalls : m[shareMetricKey]);
+      const shareOfChanged = numOrNull(t.shareOfChanged);
+      return {
+        tier: key,
+        label: label,
+        calls: calls,
+        changed: changed,
+        shareOfCalls: shareOfCalls,
+        shareOfChanged: shareOfChanged,
+        shareOfCallsText: formatPct(shareOfCalls, 2),
+        shareOfChangedText: formatPct(shareOfChanged, 2)
+      };
+    });
+    const hasTierData = tiers.some((t) => t.calls !== null || t.shareOfCalls !== null);
+
+    const hotspotDefs = [
+      ["textContent", "textContent 文本写入"],
+      ["classList", "classList 类名操作"],
+      ["style.setProperty", "style.setProperty 样式写入"],
+      ["setAttribute", "setAttribute 属性写入"],
+      ["removeAttribute", "removeAttribute 属性移除"],
+      ["innerHTML", "innerHTML 写入"],
+      ["insertAdjacentHTML", "insertAdjacentHTML 写入"],
+      ["createElement", "createElement 创建元素"],
+      ["appendChild", "appendChild 追加节点"]
+    ];
+    const hotspots = [];
+    for (const [api, label] of hotspotDefs) {
+      const item = isPlainObject(writesByApi[api]) ? writesByApi[api] : null;
+      if (!item && numOrNull(api === "innerHTML" ? m.innerHtmlCalls : null) === null) continue;
+      const calls = item ? numOrNull(item.calls) : numOrNull(m.innerHtmlCalls);
+      const changed = item ? numOrNull(item.changed) : numOrNull(m.innerHtmlChanged);
+      if (calls === null && changed === null) continue;
+      hotspots.push({
+        api: api,
+        label: label,
+        calls: calls,
+        changed: changed,
+        callsText: formatNum(calls),
+        changedText: formatNum(changed),
+        text: callsTextPair(calls, changed)
+      });
+    }
+    const pickHotspot = (api) => hotspots.find((h) => h.api === api) || null;
+    const hotspotSummaryParts = [
+      ["textContent", "textContent"],
+      ["classList", "classList"],
+      ["style.setProperty", "style"],
+      ["setAttribute", "属性"]
+    ].map(([api, shortName]) => {
+      const h = pickHotspot(api);
+      return shortName + " " + (h ? h.text : "—");
+    });
+    const hotspotSummary = hotspotSummaryParts.join(" · ");
+
+    const tierCountLabels = {
+      exactComponent: "exactComponent 精确组件模板",
+      componentExtension: "componentExtension 组件扩展",
+      exactTag: "exactTag 精确 tag",
+      tagExtension: "tagExtension 扩展 tag",
+      unmatched: "unmatched 未匹配"
+    };
+    const tierCountsRaw = isPlainObject(attribution.tierCounts) ? attribution.tierCounts : {};
+    const tierCounts = Object.keys(tierCountLabels).map((key) => {
+      const t = isPlainObject(tierCountsRaw[key]) ? tierCountsRaw[key] : {};
+      return {
+        key: key,
+        label: tierCountLabels[key],
+        writes: numOrNull(t.writes),
+        nodes: numOrNull(t.nodes),
+        writeShare: numOrNull(t.writeShareOfCaptured),
+        writeShareText: formatPct(t.writeShareOfCaptured, 2),
+        nodeShare: numOrNull(t.nodeShareOfParsed),
+        nodeShareText: formatPct(t.nodeShareOfParsed, 2)
+      };
+    }).filter((row) => row.writes !== null || row.nodes !== null || tierCountsRaw[row.key] !== undefined);
+
+    const topShapes = (Array.isArray(attribution.topShapes) ? attribution.topShapes : [])
+      .filter((s) => isPlainObject(s))
+      .slice(0, 5)
+      .map((s, idx) => ({
+        rank: numOrNull(s.rank) !== null ? numOrNull(s.rank) : idx + 1,
+        componentShapeKey: strOr(s.componentShapeKey, "—"),
+        signature: strOr(s.signature, "—"),
+        nodes: numOrNull(s.nodes),
+        nodeShareOfParsed: numOrNull(s.nodeShareOfParsed),
+        nodeShareText: formatPct(s.nodeShareOfParsed, 2),
+        matchedText: Array.isArray(s.matchedTemplateSourceIds)
+          ? s.matchedTemplateSourceIds.map((x) => {
+              if (typeof x === "string") return x;
+              if (isPlainObject(x)) return strOr(x.key, "—") + (x.count !== undefined && x.count !== null ? "（" + x.count + "）" : "");
+              return String(x);
+            }).join("；")
+          : "—"
+      }));
+
+    const rawHref = safeLabAssetHref(g.raw);
+    const hasRaw = rawHref !== "#";
+    const failedSteps = stringList(samplingRaw.failedSteps);
+    const caveats = stringList(g.caveats);
+    const flowOk = typeof samplingRaw.flowOk === "boolean" ? samplingRaw.flowOk : null;
+    const dataQualityOk = typeof healthRaw.dataQualityOk === "boolean" ? healthRaw.dataQualityOk : null;
+    const hasEvidence = Boolean(
+      g.status === "prototype-measured" || g.evidenceStatus === "measured" ||
+      isPlainObject(g.metrics) || isPlainObject(g.sampling) || isPlainObject(g.domWrites)
+    );
+
+    return {
+      id: strOr(g.gameId, gameId),
+      title: gameId === "clash-royale" ? "clash-royale · 皇室战争" : (gameId === "boxhead" ? "boxhead · 盒子头 3D" : strOr(gameId, "未知游戏")),
+      status: strOr(g.status, hasEvidence ? "prototype-measured" : "pending"),
+      evidenceStatus: strOr(g.evidenceStatus, hasEvidence ? "measured" : "pending"),
+      statusLabel: badgeInfo.statusLabel,
+      evidenceLabel: badgeInfo.evidenceLabel,
+      tone: badgeInfo.tone,
+      summary: strOr(g.summary, hasEvidence ? "已载入运行时采样数据。" : "未运行/待实测：缺少该游戏的 M0b 运行时 JSON。"),
+      hasEvidence: hasEvidence,
+      raw: hasRaw ? g.raw : null,
+      rawHref: hasRaw ? rawHref : "#",
+      hasRaw: hasRaw,
+      caveats: caveats,
+      sampling: {
+        stepsTotal: stepsTotal,
+        stepsPassed: stepsPassed,
+        stepsCompletionRate: stepsCompletionRate,
+        stepsText: (stepsPassed !== null ? formatNum(stepsPassed) : "—") + "/" + (stepsTotal !== null ? formatNum(stepsTotal) : "—"),
+        flowOk: flowOk,
+        flowOkText: flowOk === null ? "—" : (flowOk ? "true（通过）" : "false（未通过）"),
+        flowError: samplingRaw.flowError ? strOr(samplingRaw.flowError, "") : null,
+        failedSteps: failedSteps,
+        durationMs: numOrNull(samplingRaw.durationMs),
+        viewport: samplingRaw.viewport !== undefined && samplingRaw.viewport !== null
+          ? (typeof samplingRaw.viewport === "string" ? samplingRaw.viewport : JSON.stringify(samplingRaw.viewport))
+          : null,
+        devicePixelRatio: numOrNull(samplingRaw.devicePixelRatio)
+      },
+      domWrites: {
+        calls: domCalls,
+        changed: domChanged,
+        unchanged: numOrNull(domRaw.unchanged),
+        changeRate: domChangeRate,
+        changeRateText: formatPct(domChangeRate, 2),
+        source: strOr(domRaw.source, "—"),
+        callsText: formatNum(domCalls),
+        changedText: formatNum(domChanged)
+      },
+      innerHtml: {
+        calls: numOrNull(ihRaw.calls !== undefined ? ihRaw.calls : m.innerHtmlCalls),
+        changed: numOrNull(ihRaw.changed !== undefined ? ihRaw.changed : m.innerHtmlChanged),
+        unchanged: numOrNull(ihRaw.unchanged),
+        empty: numOrNull(ihRaw.empty),
+        truncated: numOrNull(ihRaw.truncated)
+      },
+      insertAdjacentHtml: {
+        calls: numOrNull(adjRaw.calls),
+        changed: numOrNull(adjRaw.changed)
+      },
+      attribution: {
+        componentMatchedWriteShare: cmShare,
+        componentMatchedPct: formatPct(cmShare, 2),
+        anyTemplateMatchedWriteShare: atmShare,
+        anyTemplateMatchedPct: formatPct(atmShare, 2),
+        capturedMarkupWrites: numOrNull(attribution.totals && attribution.totals.capturedMarkupWrites),
+        parsedElementNodes: numOrNull(attribution.totals && attribution.totals.parsedElementNodes),
+        parseableWrites: numOrNull(attribution.totals && attribution.totals.parseableWrites),
+        unparseableWrites: numOrNull(attribution.totals && attribution.totals.unparseableWrites),
+        coverageRows: ["exactComponent", "componentMatched", "anyTemplateMatched", "unmatched", "unparseable"]
+          .filter((key) => isPlainObject(coverage[key]))
+          .map((key) => ({
+            key: key,
+            writes: numOrNull(coverage[key].writes),
+            nodes: numOrNull(coverage[key].nodes),
+            writeShareText: formatPct(coverage[key].writeShare, 2),
+            nodeShareText: formatPct(coverage[key].nodeShare, 2)
+          })),
+        tierCounts: tierCounts,
+        topShapes: topShapes
+      },
+      tierEstimate: {
+        label: strOr(tierEstimate.label, "【估算】"),
+        scopeNote: strOr(tierEstimate.scopeNote, "L1/L2/L3 为基于捕获调用与静态模板匹配的工程【估算】归类，非真实 IR/L1 执行实测。"),
+        tiers: tiers,
+        hasTierData: hasTierData,
+        unclassifiedCalls: numOrNull(tierEstimate.unclassified && tierEstimate.unclassified.calls),
+        conservationText: isPlainObject(tierEstimate.conservation)
+          ? "callsConserved=" + String(tierEstimate.conservation.callsConserved) + "，changedConserved=" + String(tierEstimate.conservation.changedConserved)
+          : null
+      },
+      hotspots: hotspots,
+      hotspotSummary: hotspotSummary,
+      health: {
+        pageErrorCount: numOrNull(healthRaw.pageErrorCount),
+        consoleErrorCount: numOrNull(healthRaw.consoleErrorCount),
+        dataQualityOk: dataQualityOk,
+        dataQualityOkText: dataQualityOk === null ? "—" : String(dataQualityOk)
+      },
+      mutationObserverText: Object.keys(obsRaw).length
+        ? ["records", "addedNodes", "removedNodes", "attrMutations", "charDataMutations"]
+            .filter((k) => obsRaw[k] !== undefined)
+            .map((k) => k + "=" + formatNum(obsRaw[k]))
+            .join("，")
+        : null
+    };
+  }
+
+  function callsTextPair(calls, changed) {
+    return formatNum(calls) + " 次调用 / " + formatNum(changed) + " 变更";
+  }
+
+  function m0bSummaryModel(report) {
+    const root = isPlainObject(report) ? report : {};
+    const m0b = isPlainObject(root.m0b) ? root.m0b : null;
+    const present = m0b !== null;
+    const node = m0b || {};
+    const aggRaw = isPlainObject(node.aggregate) ? node.aggregate : {};
+    const gamesObj = isPlainObject(node.games) ? node.games : {};
+    const rawObj = isPlainObject(node.raw) ? node.raw : {};
+    const sourceObj = isPlainObject(node.source) ? node.source : {};
+
+    const games = ["clash-royale", "boxhead"].map((id) => m0bGameModel(id, gamesObj[id]));
+    const evidenceStatus = strOr(node.evidenceStatus, "pending");
+    const status = strOr(node.status, "pending");
+    const hasEvidence = evidenceStatus === "measured" || evidenceStatus === "partial" || games.some((g) => g.hasEvidence);
+    const badgeInfo = evidenceBadgeInfo(status, evidenceStatus);
+
+    const aggregate = {
+      expectedGames: numOrNull(aggRaw.expectedGames),
+      measuredGames: numOrNull(aggRaw.measuredGames),
+      stepsTotal: numOrNull(aggRaw.stepsTotal),
+      stepsPassed: numOrNull(aggRaw.stepsPassed),
+      stepsCompletionRate: numOrNull(aggRaw.stepsCompletionRate),
+      domWriteCalls: numOrNull(aggRaw.domWriteCalls),
+      domWriteChanged: numOrNull(aggRaw.domWriteChanged),
+      domWriteChangeRate: numOrNull(aggRaw.domWriteChangeRate),
+      dataQualityOkCount: numOrNull(aggRaw.dataQualityOkCount),
+      stepsText: formatNum(aggRaw.stepsPassed) + "/" + formatNum(aggRaw.stepsTotal),
+      changeRateText: formatPct(aggRaw.domWriteChangeRate, 2)
+    };
+
+    const rawEntries = [
+      ["md", "M0B-RUNTIME-REPORT.md（原始 Markdown）", rawObj.md],
+      ["clashRoyale", "runtime-clash-royale.json（clash 原始 JSON）", rawObj.clashRoyale],
+      ["boxhead", "runtime-boxhead.json（boxhead 原始 JSON）", rawObj.boxhead]
+    ];
+    const rawLinks = [];
+    for (const [key, label, pointer] of rawEntries) {
+      const href = safeLabAssetHref(pointer);
+      if (href !== "#") {
+        rawLinks.push({ key: key, label: label, pointer: href, href: href, isJson: stripQuery(href).slice(-5) === ".json" });
+      }
+    }
+
+    const sourceFiles = (Array.isArray(sourceObj.files) ? sourceObj.files : [])
+      .filter((f) => isPlainObject(f))
+      .map((f) => {
+        const href = safeLabAssetHref(f.raw);
+        return {
+          rel: strOr(f.rel, "—"),
+          sha256: strOr(f.sha256, ""),
+          shortSha: shortSha(f.sha256, 12),
+          raw: href !== "#" ? href : null,
+          href: href,
+          isJson: href !== "#" && stripQuery(href).slice(-5) === ".json"
+        };
+      });
+
+    return {
+      present: present,
+      available: present && hasEvidence,
+      isEmpty: !present || !hasEvidence,
+      status: status,
+      evidenceStatus: evidenceStatus,
+      statusLabel: badgeInfo.statusLabel,
+      evidenceLabel: badgeInfo.evidenceLabel,
+      tone: badgeInfo.tone,
+      summary: strOr(node.summary, "M0b 尚未采集/未实测：report.json 中暂无 M0b 运行时采样数据。"),
+      aggregate: aggregate,
+      games: games,
+      rawLinks: rawLinks,
+      sourceRootLabel: strOr(sourceObj.rootLabel, ""),
+      sourceFiles: sourceFiles,
+      caveats: stringList(node.caveats)
+    };
+  }
+
+  const EXPERIMENT_METRIC_LABELS = {
+    gamesMeasured: "已实测游戏数",
+    gamesExpected: "预期游戏数",
+    stepsTotal: "采样步骤总数",
+    stepsPassed: "通过步骤数",
+    stepsCompletionRate: "步骤通过率",
+    domWriteCalls: "DOM 写调用次数",
+    domWriteChanged: "DOM 写实际变更次数",
+    domWriteChangeRate: "DOM 写变更率",
+    updateIterations: "更新迭代次数",
+    prototypeTargetMet: "批原型 draw 目标达成",
+    useProgramPerFrame: "每帧 useProgram 次数",
+    windowValid: "计时窗口有效 windowValid",
+    pageErrorsTotal: "页面错误总数",
+    consoleErrorsTotal: "控制台错误总数"
+  };
+
+  function isRatioMetricKey(key) {
+    return /(?:Rate|Ratio|Share|ShareOfCalls|ShareOfChanged)$/.test(key);
+  }
+
+  function formatExperimentScalar(key, value) {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      if (isRatioMetricKey(key) && value >= 0 && value <= 1) {
+        return formatPct(value, value * 100 < 1 && value > 0 ? 4 : 2) + "（精确值约 " + String(Number(value.toFixed(6))) + "）";
+      }
+      return formatNum(value);
+    }
+    if (typeof value === "boolean") return value ? "true（是）" : "false（否）";
+    return String(value);
+  }
+
+  function experimentMetricLabel(key) {
+    return EXPERIMENT_METRIC_LABELS[key] ? EXPERIMENT_METRIC_LABELS[key] + "（" + key + "）" : key;
+  }
+
+  function artifactDisplayLabel(pointer) {
+    const clean = stripQuery(pointer);
+    const name = clean.split("/").filter(Boolean).pop() || clean;
+    if (/\.json$/i.test(name)) return "原始 JSON：" + name;
+    if (/\.(md|markdown)$/i.test(name)) return "Markdown 报告：" + name;
+    if (/\.(png|jpe?g)$/i.test(name)) return "原始图片：" + name;
+    return "原始文件：" + name;
+  }
+
+  function describeLabImage(key, pointer) {
+    const cleanKey = typeof key === "string" && key ? key : stripQuery(pointer);
+    const segments = cleanKey.split("/").filter(Boolean);
+    const fileName = segments[segments.length - 1] || "image.png";
+    const stem = fileName.replace(/\.[^.]+$/, "").toLowerCase();
+    const joined = cleanKey.toLowerCase();
+
+    let dprText = "";
+    for (const seg of segments) {
+      if (/^dpr\d+$/i.test(seg)) dprText = seg.toUpperCase();
+    }
+    if (!dprText) {
+      const m = joined.match(/dpr\s*([12])/);
+      if (m) dprText = "DPR" + m[1];
+    }
+
+    let kindText = "实验截图";
+    if (stem.indexOf("diff-updated") === 0 || stem.indexOf("diff_updated") === 0) kindText = "更新后像素差异对比图（diff-updated）";
+    else if (stem.indexOf("diff") === 0) kindText = "像素差异对比图（diff）";
+    else if (stem.indexOf("fixture-updated") === 0 || stem.indexOf("fixture_updated") === 0) kindText = "更新后原版基准图（fixture-updated）";
+    else if (stem.indexOf("fixture") === 0) kindText = "原版基准图（fixture）";
+    else if (stem.indexOf("prototype-updated") === 0 || stem.indexOf("prototype_updated") === 0) kindText = "更新后原型合批图（prototype-updated）";
+    else if (stem.indexOf("prototype") === 0) kindText = "原型合批渲染图（prototype）";
+
+    const caption = (dprText ? dprText + " · " : "") + kindText;
+    const alt = caption + "：" + cleanKey + "（点击在新标签查看原图）";
+    return { caption: caption, alt: alt, shortLabel: (dprText ? dprText + " " : "") + fileName };
+  }
+
+  function isAllowedGallerySrc(href) {
+    if (typeof href !== "string" || href === "#") return false;
+    const clean = stripQuery(href);
+    return clean.startsWith("data/raw/experiments/") || clean.startsWith("data/raw/m0b/");
+  }
+
+  function experimentCardModel(item) {
+    const e = isPlainObject(item) ? item : {};
+    const id = strOr(e.id, "unknown-experiment");
+    const name = strOr(e.name, id);
+    const status = strOr(e.status, "pending");
+    const phase = e.phase !== undefined && e.phase !== null && strOr(e.phase, "") ? strOr(e.phase, "") : "";
+    const badgeInfo = evidenceBadgeInfo(status, null);
+    const metrics = isPlainObject(e.metrics) ? e.metrics : {};
+    const scalarMetrics = [];
+    const nestedMetrics = [];
+
+    for (const key of Object.keys(metrics)) {
+      const value = metrics[key];
+      if (typeof value === "number" || typeof value === "boolean" || (typeof value === "string" && value.length <= 120)) {
+        scalarMetrics.push({
+          key: key,
+          label: experimentMetricLabel(key),
+          valueText: formatExperimentScalar(key, value)
+        });
+      } else if (value !== null && value !== undefined && typeof value === "object") {
+        let flatPairs = [];
+        if (isPlainObject(value)) {
+          flatPairs = Object.keys(value)
+            .filter((k) => {
+              const v = value[k];
+              return typeof v === "number" || typeof v === "boolean" || typeof v === "string";
+            })
+            .slice(0, 24)
+            .map((k) => ({ key: k, valueText: formatExperimentScalar(k, value[k]) }));
+        }
+        nestedMetrics.push({
+          key: key,
+          label: "metrics." + key,
+          flatPairs: flatPairs,
+          jsonText: JSON.stringify(value, null, 2) || "null",
+          defaultOpen: flatPairs.length > 0 && flatPairs.length <= 8
+        });
+      } else if (value === null) {
+        scalarMetrics.push({ key: key, label: experimentMetricLabel(key), valueText: "null" });
+      }
+    }
+
+    const artifacts = [];
+    const artifactSources = Array.isArray(e.artifactSources) ? e.artifactSources : [];
+    const rawPointers = Array.isArray(e.artifacts) ? e.artifacts : [];
+    for (const pointer of rawPointers) {
+      const href = safeLabAssetHref(pointer);
+      if (href === "#") continue;
+      const srcEntry = artifactSources.find((s) => isPlainObject(s) && s.raw === pointer || (isPlainObject(s) && stripQuery(s.raw) === stripQuery(href)));
+      artifacts.push({
+        pointer: href,
+        href: href,
+        label: artifactDisplayLabel(href),
+        fileName: stripQuery(href).split("/").pop(),
+        isJson: /\.json$/i.test(stripQuery(href)),
+        sha256: srcEntry && typeof srcEntry.sha256 === "string" ? srcEntry.sha256 : "",
+        sourceRel: srcEntry && typeof srcEntry.sourceRel === "string" ? srcEntry.sourceRel : ""
+      });
+    }
+
+    const images = [];
+    const seenImg = new Set();
+    const pushImage = (mapKey, pointer) => {
+      const href = safeLabAssetHref(pointer);
+      if (!isAllowedGallerySrc(href)) return;
+      if (seenImg.has(href)) return;
+      seenImg.add(href);
+      const desc = describeLabImage(mapKey, href);
+      images.push({
+        key: typeof mapKey === "string" && mapKey ? mapKey : stripQuery(href),
+        src: href,
+        href: href,
+        alt: desc.alt,
+        caption: desc.caption,
+        shortLabel: desc.shortLabel
+      });
+    };
+    if (isPlainObject(e.images)) {
+      for (const [k, v] of Object.entries(e.images)) pushImage(k, v);
+    } else if (Array.isArray(e.images)) {
+      e.images.forEach((v, idx) => pushImage("image-" + idx, v));
+    }
+
+    const caveats = stringList(e.caveats);
+    return {
+      id: id,
+      name: name,
+      phase: phase || "未绑定单一阶段",
+      hasPhase: Boolean(phase),
+      status: status,
+      statusLabel: status === "prototype-measured" ? "原型已实测 prototype-measured" : (status === "pending" ? "未运行/待实测 pending" : badgeInfo.statusLabel),
+      tone: status === "prototype-measured" ? "pass" : (status === "pending" ? "pending" : badgeInfo.tone),
+      isPending: status === "pending",
+      summary: strOr(e.summary, "—"),
+      scalarMetrics: scalarMetrics,
+      nestedMetrics: nestedMetrics,
+      hasMetrics: scalarMetrics.length > 0 || nestedMetrics.length > 0,
+      caveats: caveats,
+      artifacts: artifacts,
+      images: images
+    };
+  }
+
+  function experimentCardsModel(report) {
+    const list = isPlainObject(report) && Array.isArray(report.experiments) ? report.experiments : [];
+    const items = list.filter((item) => item !== null && item !== undefined).map((item) => experimentCardModel(item));
+    const measuredCount = items.filter((item) => item.status === "prototype-measured").length;
+    const pendingCount = items.filter((item) => item.isPending).length;
+    const imageCount = items.reduce((sum, item) => sum + item.images.length, 0);
+    return {
+      count: items.length,
+      measuredCount: measuredCount,
+      pendingCount: pendingCount,
+      imageCount: imageCount,
+      empty: items.length === 0,
+      items: items
+    };
+  }
+
   function safeDecode(segment) {
     try {
       return decodeURIComponent(segment);
@@ -112,6 +706,12 @@
     if (segments[0] === "raw") {
       return { page: "raw", section: "raw", gameId: null, templateSourceId: null };
     }
+    if (segments[0] === "m0b") {
+      return { page: "m0b", section: "m0b", gameId: null, templateSourceId: null };
+    }
+    if (segments[0] === "experiments") {
+      return { page: "experiments", section: "experiments", gameId: null, templateSourceId: null };
+    }
     if (segments[0] === "m0a" || segments[0] === "m0a-games") {
       const gameId = segments[1] ? segments[1] : null;
       return { page: "game", section: "m0a-games", gameId: gameId, templateSourceId: null };
@@ -132,6 +732,8 @@
   function formatRoute(route) {
     if (!route || route.page === "overview") return "#/overview";
     if (route.page === "raw") return "#/raw";
+    if (route.page === "m0b") return "#/m0b";
+    if (route.page === "experiments") return "#/experiments";
     if (route.page === "template" && route.gameId && route.templateSourceId) {
       return "#/template/" + encodeURIComponent(route.gameId) + "/" + encodeURIComponent(route.templateSourceId);
     }
@@ -233,7 +835,8 @@
     rankLimit: {},
     mdCache: null,
     mdError: null,
-    mdLoading: false
+    mdLoading: false,
+    rawPreview: { pointer: null, text: null, loading: false, error: null }
   };
 
   function el(tag, attrs, children) {
@@ -364,7 +967,132 @@
     meta.appendChild(el("span", { class: "chip ok", text: "schema " + (report.schemaVersion || "—") }));
     meta.appendChild(el("span", { class: "chip", text: "报告日期 " + (report.generatedAt || "—") }));
     meta.appendChild(el("span", { class: "chip", text: (totals.innerHtmlNonEmptyCount !== undefined ? totals.innerHtmlNonEmptyCount : "—") + " 非空 / " + (totals.htmlFragmentCount !== undefined ? totals.htmlFragmentCount : "—") + " 片段" }));
-    meta.appendChild(el("span", { class: "chip warn", text: "静态【估算】 · 待 M0b" }));
+    const hasM0bEvidence = Boolean(report.m0b && (report.m0b.evidenceStatus === "measured" || report.m0b.evidenceStatus === "partial"));
+    meta.appendChild(el("span", {
+      class: "chip " + (hasM0bEvidence ? "ok" : "warn"),
+      text: hasM0bEvidence ? "M0a 静态【估算】 · M0b 已采样（硬门 pending）" : "静态【估算】 · 待 M0b"
+    }));
+  }
+
+  function renderStatusBadges(statusLabel, statusToneName, evidenceLabel, statusRaw, evidenceRaw) {
+    const wrap = el("div", { class: "badge-group" });
+    wrap.appendChild(badge("status: " + (statusRaw || statusLabel) + (statusRaw ? "（" + statusLabel + "）" : ""), statusToneName));
+    if (evidenceLabel || evidenceRaw) {
+      const text = evidenceRaw ? "evidenceStatus: " + evidenceRaw : evidenceLabel;
+      wrap.appendChild(badge(text, text.indexOf("partial") !== -1 ? "warn" : (text.indexOf("measured") !== -1 ? "pass" : "pending")));
+    }
+    return wrap;
+  }
+
+  function renderCaveatsList(caveats, titleText) {
+    const list = Array.isArray(caveats) ? caveats.filter(Boolean) : [];
+    if (!list.length) return null;
+    return el("div", { class: "caveats-block" }, [
+      el("h4", { text: titleText || ("局限性与口径警示 caveats（" + list.length + "）") }),
+      el("ul", { class: "clean caveats-list" }, list.map((c) => el("li", { text: c })))
+    ]);
+  }
+
+  function rawPointerActions(pointer, label, extraButtons) {
+    const href = safeLabAssetHref(pointer);
+    if (href === "#") return null;
+    const cleanUrl = stripQuery(href);
+    const canFetchText = !/\.(?:png|jpe?g|gif|webp)$/i.test(cleanUrl);
+    const links = el("div", { class: "links-row" });
+    links.appendChild(el("a", {
+      class: "chip-link",
+      href: href,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      text: "新标签打开：" + (label || cleanUrl.split("/").pop())
+    }));
+    if (canFetchText) {
+      const isCurrent = state.rawPreview.pointer === cleanUrl && state.rawPreview.text !== null;
+      links.appendChild(el("button", {
+        class: "btn secondary small-btn",
+        type: "button",
+        "aria-expanded": isCurrent ? "true" : "false",
+        text: isCurrent ? "收起原始 JSON 预览" : (label || "查看原始 JSON"),
+        onclick: () => toggleRawPreview(href)
+      }));
+    }
+    if (extraButtons) links.appendChild(extraButtons);
+    return links;
+  }
+
+  function toggleRawPreview(pointer) {
+    const href = safeLabAssetHref(pointer);
+    const cleanUrl = stripQuery(href);
+    if (href === "#") return Promise.resolve(false);
+    if (state.rawPreview.pointer === cleanUrl && state.rawPreview.text !== null) {
+      state.rawPreview = { pointer: null, text: null, loading: false, error: null };
+      renderView({ preserveScroll: true });
+      return Promise.resolve(true);
+    }
+    state.rawPreview = { pointer: cleanUrl, text: null, loading: true, error: null };
+    renderView({ preserveScroll: true });
+    return fetch(cleanUrl, { cache: "no-cache" })
+      .then((res) => {
+        if (!res.ok) throw new Error("HTTP " + res.status + " " + res.statusText);
+        return res.text();
+      })
+      .then((text) => {
+        let pretty = text;
+        if (/\.json$/i.test(cleanUrl)) {
+          try {
+            pretty = JSON.stringify(JSON.parse(text), null, 2);
+          } catch (_err) {
+            pretty = text;
+          }
+        }
+        if (state.rawPreview.pointer === cleanUrl) {
+          state.rawPreview = { pointer: cleanUrl, text: pretty, loading: false, error: null };
+        }
+        renderView({ preserveScroll: true });
+        return true;
+      })
+      .catch((err) => {
+        if (state.rawPreview.pointer === cleanUrl) {
+          state.rawPreview = {
+            pointer: cleanUrl,
+            text: null,
+            loading: false,
+            error: err && err.message ? err.message : String(err)
+          };
+        }
+        renderView({ preserveScroll: true });
+        return false;
+      });
+  }
+
+  function renderRawPreviewPanel() {
+    const rp = state.rawPreview;
+    if (!rp || !rp.pointer || (!rp.loading && !rp.error && rp.text === null)) return null;
+    const panel = el("section", { class: "panel raw-preview-panel", id: "raw-preview-panel", "aria-live": "polite" }, [
+      el("h3", { text: "原始文件纯文本预览 · " + rp.pointer })
+    ]);
+    panel.appendChild(el("p", { class: "panel-sub", text: "已通过 safeLabAssetHref + stripQuery 校验，仅请求本站点内 data/raw/ 相对路径，不跨域。" }));
+    if (rp.loading) {
+      panel.appendChild(el("p", { class: "muted", id: "raw-preview-loading", text: "正在读取原始文件 …" }));
+    } else if (rp.error) {
+      panel.appendChild(el("div", { class: "error-box", id: "raw-preview-error" }, [
+        el("p", { text: "读取原始文件失败：" + rp.error })
+      ]));
+    } else {
+      panel.appendChild(el("div", { class: "links-row" }, [
+        el("button", {
+          class: "btn secondary small-btn",
+          type: "button",
+          text: "关闭预览",
+          onclick: () => {
+            state.rawPreview = { pointer: null, text: null, loading: false, error: null };
+            renderView({ preserveScroll: true });
+          }
+        })
+      ]));
+      panel.appendChild(el("pre", { class: "code raw-json-pre", id: "raw-preview-pre", tabindex: "0", text: rp.text }));
+    }
+    return panel;
   }
 
   function renderNav(route, report) {
@@ -500,9 +1228,16 @@
       if (p.gateTarget) {
         card.appendChild(el("p", { text: "门禁目标：" + p.gateTarget }));
       }
+      if (p.evidenceStatus) {
+        card.appendChild(el("p", { text: "证据进度 evidenceStatus：" + p.evidenceStatus + "（不等于硬门 status）" + (p.evidenceSummary ? " · " + p.evidenceSummary : "") }));
+      }
       if (p.metrics) {
         const m = p.metrics;
-        card.appendChild(el("p", { text: "实测/审计指标：游戏 " + formatNum(m.games) + " · 赋值点 " + formatNum(m.innerHtmlAssignmentCount) + " · 模板组 " + formatNum(m.templateSourceIdGroups) + " · 子模板 " + formatNum(m.childTemplateCount) }));
+        if (p.id === "M0a") {
+          card.appendChild(el("p", { text: "实测/审计指标：游戏 " + formatNum(m.games) + " · 赋值点 " + formatNum(m.innerHtmlAssignmentCount) + " · 模板组 " + formatNum(m.templateSourceIdGroups) + " · 子模板 " + formatNum(m.childTemplateCount) }));
+        } else {
+          card.appendChild(el("p", { text: "阶段指标：" + Object.keys(m).slice(0, 5).map((k) => k + "=" + (typeof m[k] === "object" ? "对象" : String(m[k]))).join("，") }));
+        }
       }
       card.appendChild(el("div", { class: "src", text: "出处：" + (p.gateSource || "—") }));
       phaseGrid.appendChild(card);
@@ -1210,16 +1945,29 @@
     mdPanel.appendChild(mdHolder);
     frag.appendChild(mdPanel);
 
-    frag.appendChild(el("section", { class: "panel" }, [
-      el("h3", { text: "其他后续实验扩展位 experiments" }),
-      el("p", { class: "muted small", text: "当前 report.experiments 条目数：" + (Array.isArray(report.experiments) ? report.experiments.length : 0) + "（M0b / M1 / M2 / M3 实测实验尚未写入）。" })
-    ]));
+    const expModel = experimentCardsModel(report);
+    const expPanel = el("section", { class: "panel", id: "experiments-link-panel" }, [
+      el("h3", { text: "后续实验数据入口 experiments" }),
+      el("p", { class: "muted small", text: "当前 report.experiments 共 " + expModel.count + " 条实验记录（已实测原型/采样 " + expModel.measuredCount + " 条，待实测 pending " + expModel.pendingCount + " 条，收录图片 " + expModel.imageCount + " 张）；顶层 report.m0b 节点为「" + (report.m0b && report.m0b.evidenceStatus ? report.m0b.evidenceStatus : "未采集") + "」。" })
+    ]);
+    const expLinks = el("div", { class: "links-row" }, [
+      el("a", { class: "chip-link", href: "#/experiments", text: "前往「实验与原型实测」查看全部 " + expModel.count + " 条实验与图片画廊 →" }),
+      el("a", { class: "chip-link", href: "#/m0b", text: "前往「M0b 运行时实测」查看两款游戏运行时指标 →" })
+    ]);
+    expPanel.appendChild(expLinks);
+    frag.appendChild(expPanel);
     return frag;
   }
 
   function loadRawMarkdown(report) {
     const raw = (report.m0a && report.m0a.raw) || {};
-    const url = stripQuery(raw.md);
+    const checked = safeLabAssetHref(raw.md);
+    if (checked === "#") {
+      state.mdError = "原始 Markdown 指针未通过 data/raw/ 安全校验";
+      renderView({ preserveScroll: true });
+      return Promise.resolve(false);
+    }
+    const url = stripQuery(checked);
     state.mdLoading = true;
     state.mdError = null;
     renderView({ preserveScroll: true });
@@ -1236,6 +1984,394 @@
         state.mdLoading = false;
         state.mdError = err && err.message ? err.message : String(err);
       });
+  }
+
+  function renderM0bGameCard(game) {
+    const card = el("article", { class: "panel m0b-game-card", "data-m0b-game": game.id }, [
+      el("div", { class: "head-row" }, [
+        el("h3", { text: game.title }),
+        renderStatusBadges(game.statusLabel, game.tone, game.evidenceLabel, game.status, game.evidenceStatus)
+      ]),
+      el("p", { class: "panel-sub", text: game.summary })
+    ]);
+
+    if (!game.hasEvidence) {
+      card.appendChild(el("div", { class: "empty-state", text: "未运行/待实测：该游戏暂无 M0b 运行时采样数据（以下空指标以「—」占位）。" }));
+    }
+
+    const kpiGrid = el("div", { class: "metric-grid" }, [
+      el("div", { class: "metric-tile" }, [
+        el("div", { class: "metric-label", text: "sampling stepsPassed / stepsTotal" }),
+        el("div", { class: "metric-value accent", text: game.sampling.stepsText }),
+        el("div", { class: "metric-note", text: "flowOk = " + game.sampling.flowOkText + " · stepsCompletionRate " + formatPct(game.sampling.stepsCompletionRate, 2) })
+      ]),
+      el("div", { class: "metric-tile" }, [
+        el("div", { class: "metric-label", text: "domWrites 调用 calls / 变更 changed（实测）" }),
+        el("div", { class: "metric-value", text: game.domWrites.callsText + " / " + game.domWrites.changedText }),
+        el("div", { class: "metric-note", text: "changeRate 变更率 " + game.domWrites.changeRateText + " · 口径 " + game.domWrites.source })
+      ]),
+      el("div", { class: "metric-tile" }, [
+        el("div", { class: "metric-label", text: "componentMatchedWriteShare（实测归因占比）" }),
+        el("div", { class: "metric-value pass", text: game.attribution.componentMatchedPct }),
+        el("div", { class: "metric-note", text: "componentMatched 层写入占比（非 L1 占比）" })
+      ]),
+      el("div", { class: "metric-tile" }, [
+        el("div", { class: "metric-label", text: "anyTemplateMatchedWriteShare（实测归因占比）" }),
+        el("div", { class: "metric-value accent", text: game.attribution.anyTemplateMatchedPct }),
+        el("div", { class: "metric-note", text: "任一模板层（含 tag 层）匹配写入占比" })
+      ])
+    ]);
+    card.appendChild(kpiGrid);
+
+    card.appendChild(el("p", {
+      class: "small muted",
+      text: "采样上下文：视口 " + (game.sampling.viewport || "—") + "，DPR " + (game.sampling.devicePixelRatio !== null ? String(game.sampling.devicePixelRatio) : "—") +
+        "，采样耗时 " + (game.sampling.durationMs !== null ? formatNum(game.sampling.durationMs) + " ms" : "—") +
+        "；innerHTML 调用/变更 " + formatNum(game.innerHtml.calls) + " / " + formatNum(game.innerHtml.changed) +
+        "（空清空 " + formatNum(game.innerHtml.empty) + "，截断 " + formatNum(game.innerHtml.truncated) + "）。" +
+        (game.sampling.failedSteps.length ? " 未通过步骤：" + game.sampling.failedSteps.join("、") : " 未通过步骤：无。")
+    }));
+    if (game.sampling.flowError) {
+      card.appendChild(el("p", { class: "small", text: "flowError：" + game.sampling.flowError }));
+    }
+
+    card.appendChild(el("h4", { text: "L1 / L2 / L3 归类占比【估算】（工程分类估算，非实测 IR 执行结果）" }));
+    if (!game.tierEstimate.hasTierData) {
+      card.appendChild(el("p", { class: "dim small", text: "—（源报告未提供 tierEstimate 数据）" }));
+    } else {
+      const tierGrid = el("div", { class: "metric-grid tier-estimate-grid" });
+      for (const t of game.tierEstimate.tiers) {
+        tierGrid.appendChild(el("div", { class: "metric-tile est-tile" }, [
+          el("div", { class: "metric-label", text: t.label + " 调用占比【估算】" }),
+          el("div", { class: "metric-value purple", text: t.shareOfCallsText }),
+          el("div", { class: "metric-note", text: "【估算】变更占比 " + t.shareOfChangedText + " · 调用 " + formatNum(t.calls) + " / 变更 " + formatNum(t.changed) })
+        ]));
+      }
+      card.appendChild(tierGrid);
+      card.appendChild(el("p", { class: "small dim", text: (game.tierEstimate.label || "【估算】") + " 说明：" + game.tierEstimate.scopeNote + (game.tierEstimate.conservationText ? " · 守恒校验：" + game.tierEstimate.conservationText : "") }));
+    }
+
+    card.appendChild(el("h4", { text: "DOM 写入 API 热点摘要（实测计数）" }));
+    card.appendChild(el("p", { class: "hotspot-summary", text: "热点摘要：" + game.hotspotSummary }));
+    if (game.hotspots.length) {
+      const rows = game.hotspots.map((h) => el("tr", null, [
+        el("td", null, [el("code", { text: h.api }), el("span", { class: "cell-sub", text: h.label })]),
+        el("td", { class: "num", text: h.callsText }),
+        el("td", { class: "num", text: h.changedText }),
+        el("td", { class: "num", text: h.calls !== null && h.changed !== null && h.calls > 0 ? formatPct(h.changed / h.calls, 2) : "—" })
+      ]));
+      card.appendChild(tableWrap(["写入 API", { label: "调用次数 calls", cls: "num" }, { label: "实际变更 changed", cls: "num" }, { label: "变更率（派生比值）", cls: "num" }], rows, { minWidth: "420px", ariaLabel: game.id + " DOM 写入 API 热点表" }));
+    }
+    if (game.mutationObserverText) {
+      card.appendChild(el("p", { class: "small dim", text: "MutationObserver 记录（实测）：" + game.mutationObserverText }));
+    }
+
+    if (game.attribution.coverageRows.length || game.attribution.tierCounts.length) {
+      const attrFold = el("details", { class: "fold" }, [
+        el("summary", { text: "展开 innerHTML 模板形态归因与层级拆分（实测归因占比）" })
+      ]);
+      const body = el("div", { class: "fold-body" });
+      body.appendChild(kvList([
+        ["capturedMarkupWrites / parseableWrites", formatNum(game.attribution.capturedMarkupWrites) + " / " + formatNum(game.attribution.parseableWrites)],
+        ["parsedElementNodes / unparseableWrites", formatNum(game.attribution.parsedElementNodes) + " / " + formatNum(game.attribution.unparseableWrites)],
+        ["健康核验 pageError / consoleError / dataQualityOk", formatNum(game.health.pageErrorCount) + " / " + formatNum(game.health.consoleErrorCount) + " / " + game.health.dataQualityOkText]
+      ]));
+      if (game.attribution.coverageRows.length) {
+        body.appendChild(tableWrap(["归因口径", { label: "写入数", cls: "num" }, { label: "节点数", cls: "num" }, { label: "写入占比", cls: "num" }, { label: "节点占比", cls: "num" }],
+          game.attribution.coverageRows.map((r) => el("tr", null, [
+            el("td", null, [el("code", { text: r.key })]),
+            el("td", { class: "num", text: formatNum(r.writes) }),
+            el("td", { class: "num", text: formatNum(r.nodes) }),
+            el("td", { class: "num", text: r.writeShareText }),
+            el("td", { class: "num", text: r.nodeShareText })
+          ])), { minWidth: "460px", ariaLabel: game.id + " 模板归因覆盖率" }));
+      }
+      if (game.attribution.tierCounts.length) {
+        body.appendChild(el("h4", { text: "五层归因 tierCounts（实测捕获占比）" }));
+        body.appendChild(tableWrap(["归因层", { label: "写入数", cls: "num" }, { label: "节点数", cls: "num" }, { label: "写入占比", cls: "num" }, { label: "节点占比", cls: "num" }],
+          game.attribution.tierCounts.map((r) => el("tr", null, [
+            el("td", { text: r.label }),
+            el("td", { class: "num", text: formatNum(r.writes) }),
+            el("td", { class: "num", text: formatNum(r.nodes) }),
+            el("td", { class: "num", text: r.writeShareText }),
+            el("td", { class: "num", text: r.nodeShareText })
+          ])), { minWidth: "480px", ariaLabel: game.id + " tierCounts 归因表" }));
+      }
+      if (game.attribution.topShapes.length) {
+        body.appendChild(el("h4", { text: "运行时 Top 形态 topShapes（按节点数排序，实测）" }));
+        body.appendChild(tableWrap(["#", "componentShapeKey / 签名", { label: "节点数", cls: "num" }, { label: "节点占比", cls: "num" }, "匹配模板源"],
+          game.attribution.topShapes.map((s) => el("tr", null, [
+            el("td", { class: "num", text: String(s.rank) }),
+            el("td", null, [el("div", { class: "id-text", text: s.componentShapeKey }), el("span", { class: "cell-sub", text: s.signature })]),
+            el("td", { class: "num", text: formatNum(s.nodes) }),
+            el("td", { class: "num", text: s.nodeShareText }),
+            el("td", { class: "small muted", text: s.matchedText })
+          ])), { minWidth: "560px", ariaLabel: game.id + " Top 运行时形态" }));
+      }
+      attrFold.appendChild(body);
+      card.appendChild(attrFold);
+    }
+
+    const caveatsNode = renderCaveatsList(game.caveats);
+    if (caveatsNode) card.appendChild(caveatsNode);
+
+    const actionLinks = el("div", { class: "links-col" });
+    if (game.hasRaw) {
+      actionLinks.appendChild(rawPointerActions(game.raw, "查看原始 JSON：" + game.id));
+    }
+    card.appendChild(actionLinks);
+    return card;
+  }
+
+  function renderM0bPage(report) {
+    const model = m0bSummaryModel(report);
+    const frag = document.createDocumentFragment();
+    const pageHead = el("div", { class: "page-head" }, [
+      el("div", { class: "head-row" }, [
+        el("h2", { text: "M0b 运行时实测 · DOM 采样与模板覆盖复核" }),
+        renderStatusBadges(model.statusLabel, model.tone, model.evidenceLabel, model.status, model.evidenceStatus)
+      ]),
+      el("p", { text: model.summary })
+    ]);
+    frag.appendChild(pageHead);
+
+    frag.appendChild(el("div", { class: "alert-info evidence-note", id: "m0b-evidence-note", role: "note" }, [
+      el("strong", { text: "「实测 vs 估算」区分说明：" }),
+      el("span", { text: "【实测】= 页面内包装器 / MutationObserver / innerHTML 采样真实捕获的调用次数、变更次数与写入占比（如 stepsPassed/stepsTotal、domWriteCalls、componentMatchedWriteShare、anyTemplateMatchedWriteShare）；【估算】= 基于捕获调用与 M0a 静态模板匹配推导的 L1/L2/L3 分层占比，并非真实执行组件 IR 的实测耗时。实验原型采样（evidenceStatus: measured）也不等于阶段硬门验收通过（phases[].status 仍为 pending），本采样不含 60s 干净窗 frameMs / FPS / wallToSettled 计时硬门。" })
+    ]));
+
+    const rawSummaryLinks = el("div", { class: "links-row" });
+    for (const item of model.rawLinks) {
+      rawSummaryLinks.appendChild(el("a", { class: "chip-link", href: item.href, target: "_blank", rel: "noopener noreferrer", text: item.label }));
+      if (item.isJson) {
+        rawSummaryLinks.appendChild(el("button", {
+          class: "btn secondary small-btn",
+          type: "button",
+          "data-preview-pointer": item.pointer,
+          text: "查看原始 JSON：" + item.key,
+          onclick: () => toggleRawPreview(item.pointer)
+        }));
+      }
+    }
+    if (rawSummaryLinks.childNodes.length) {
+      frag.appendChild(el("section", { class: "panel", id: "m0b-raw-links-panel" }, [
+        el("h3", { text: "M0b 原始报告入口与内嵌预览" }),
+        el("p", { class: "panel-sub", text: "href 均指向通过校验的 data/raw/ 相对指针（带 ?v= sha10 内容哈希）；点击「查看原始 JSON」在当前页内拉取纯文本预览。" }),
+        rawSummaryLinks
+      ]));
+    }
+
+    const previewPanel = renderRawPreviewPanel();
+    if (previewPanel) frag.appendChild(previewPanel);
+
+    if (!model.available) {
+      frag.appendChild(el("section", { class: "panel empty-panel", id: "m0b-empty-state" }, [
+        el("h3", { text: "M0b 尚未采集/未实测" }),
+        el("p", { class: "empty", text: "M0b 尚未采集/未实测：当前 report.json " + (model.present ? "中 m0b 节点尚未具备完整运行时 JSON 实测数据" : "尚无顶层 m0b 节点") + "。上方状态与原始链接已按实际字段展示，下方仅列出已配置的游戏条目与已有原始附件。" })
+      ]));
+    }
+
+    if (model.available) {
+      const agg = model.aggregate;
+      const aggGrid = el("div", { class: "kpi-grid", id: "m0b-aggregate-kpis" }, [
+        el("div", { class: "kpi" }, [
+          el("div", { class: "label", text: "已实测游戏数 aggregate.measuredGames" }),
+          el("div", { class: "value accent", text: formatNum(agg.measuredGames) + " / " + formatNum(agg.expectedGames) }),
+          el("div", { class: "note", text: "clash-royale 与 boxhead 运行时 JSON 覆盖" })
+        ]),
+        el("div", { class: "kpi" }, [
+          el("div", { class: "label", text: "汇总采样步骤通过 stepsPassed / stepsTotal" }),
+          el("div", { class: "value pass", text: agg.stepsText }),
+          el("div", { class: "note", text: "通过率 " + formatPct(agg.stepsCompletionRate, 2) + "（实测）" })
+        ]),
+        el("div", { class: "kpi" }, [
+          el("div", { class: "label", text: "汇总 DOM 写调用 / 实际变更" }),
+          el("div", { class: "value", text: formatNum(agg.domWriteCalls) + " / " + formatNum(agg.domWriteChanged) }),
+          el("div", { class: "note", text: "总体变更率 " + agg.changeRateText + "（实测计数）" })
+        ]),
+        el("div", { class: "kpi" }, [
+          el("div", { class: "label", text: "数据质量自检 dataQualityOkCount" }),
+          el("div", { class: "value purple", text: formatNum(agg.dataQualityOkCount) + " 款通过" }),
+          el("div", { class: "note", text: "包装器计数与归因守恒自检通过的游戏数" })
+        ])
+      ]);
+      frag.appendChild(el("section", { class: "panel", id: "m0b-aggregate-panel" }, [
+        el("h3", { text: "跨游戏汇总指标 aggregate（实测汇总）" }),
+        aggGrid
+      ]));
+    }
+
+    const gameGrid = el("div", { class: "m0b-games-grid" }, model.games.map((g) => renderM0bGameCard(g)));
+    frag.appendChild(gameGrid);
+
+    const caveatsNode = renderCaveatsList(model.caveats, "M0b 整体局限与口径警示 caveats（" + model.caveats.length + "）");
+    if (caveatsNode) {
+      frag.appendChild(el("section", { class: "panel", id: "m0b-caveats-panel" }, [caveatsNode]));
+    }
+
+    if (model.sourceFiles.length) {
+      const srcPanel = el("section", { class: "panel", id: "m0b-source-panel" }, [
+        el("h3", { text: "M0b 源文件清单 m0b.source.files" }),
+        el("p", { class: "panel-sub", text: "来源目录标签：" + (model.sourceRootLabel || "—") + "（相对标签，非机器绝对路径）" })
+      ]);
+      const srcLinks = el("div", { class: "links-col" });
+      for (const f of model.sourceFiles) {
+        if (!f.raw) {
+          srcLinks.appendChild(el("div", { class: "small muted", text: f.rel + " · sha256 " + (f.sha256 || "—") }));
+          continue;
+        }
+        srcLinks.appendChild(el("div", { class: "source-file-row" }, [
+          el("div", { class: "small", text: f.rel + " · sha256 " + f.sha256 }),
+          rawPointerActions(f.raw, f.isJson ? "查看原始 JSON（" + f.rel.split("/").pop() + "）" : "预览文本：" + f.rel.split("/").pop())
+        ]));
+      }
+      srcPanel.appendChild(srcLinks);
+      frag.appendChild(srcPanel);
+    }
+
+    return frag;
+  }
+
+  function renderExperimentCard(card) {
+    const article = el("article", {
+      class: "panel experiment-card",
+      id: "experiment-" + card.id.replace(/[^A-Za-z0-9_-]/g, "-"),
+      "data-experiment-id": card.id
+    }, [
+      el("div", { class: "head-row" }, [
+        el("h3", { text: card.name }),
+        badge(card.statusLabel, card.tone)
+      ]),
+      el("div", { class: "chip-row" }, [
+        el("span", { class: "chip", text: "id: " + card.id }),
+        el("span", { class: "chip", text: "阶段: " + card.phase }),
+        el("span", { class: "chip", text: "图片 " + card.images.length + " 张 · 附件 " + card.artifacts.length + " 个" })
+      ]),
+      el("p", { class: "experiment-summary", text: card.summary })
+    ]);
+
+    if (card.hasMetrics) {
+      article.appendChild(el("h4", { text: "关键指标 metrics（原型采样实测值）" }));
+      if (card.scalarMetrics.length) {
+        const grid = el("div", { class: "metric-grid" });
+        for (const m of card.scalarMetrics) {
+          grid.appendChild(el("div", { class: "metric-tile" }, [
+            el("div", { class: "metric-label", text: m.label }),
+            el("div", { class: "metric-value compact", text: m.valueText })
+          ]));
+        }
+        article.appendChild(grid);
+      }
+      for (const nm of card.nestedMetrics) {
+        const fold = el("details", { class: "fold metric-fold", open: nm.defaultOpen ? true : null }, [
+          el("summary", { text: nm.label + "（" + (nm.flatPairs.length ? "关键键值摘要 + " : "") + "JSON 明细）" })
+        ]);
+        const body = el("div", { class: "fold-body" });
+        if (nm.flatPairs.length) {
+          body.appendChild(el("dl", { class: "kv" }, nm.flatPairs.reduce((acc, pair) => {
+            acc.push(el("dt", { text: pair.key }), el("dd", { text: pair.valueText }));
+            return acc;
+          }, [])));
+        }
+        body.appendChild(el("pre", { class: "code", tabindex: "0", text: nm.jsonText }));
+        fold.appendChild(body);
+        article.appendChild(fold);
+      }
+    } else {
+      article.appendChild(el("p", { class: "dim small", text: "metrics：—（该实验暂无结构化数值指标）" }));
+    }
+
+    const caveatsNode = renderCaveatsList(card.caveats);
+    if (caveatsNode) article.appendChild(caveatsNode);
+
+    if (card.images.length) {
+      article.appendChild(el("h4", { text: "对比图片画廊（" + card.images.length + " 张，点击查看原图）" }));
+      const gallery = el("div", { class: "gallery-grid", "data-gallery-for": card.id });
+      for (const img of card.images) {
+        const href = safeLabAssetHref(img.src);
+        if (!isAllowedGallerySrc(href)) continue;
+        const link = el("a", {
+          class: "gallery-item",
+          href: href,
+          target: "_blank",
+          rel: "noopener",
+          title: "点击在新标签放大查看原图：" + img.caption
+        }, [
+          el("div", { class: "thumb-frame" }, [
+            el("img", {
+              class: "gallery-thumb",
+              loading: "lazy",
+              src: href,
+              alt: img.alt,
+              decoding: "async"
+            })
+          ]),
+          el("div", { class: "gallery-caption", text: img.caption }),
+          el("div", { class: "gallery-sub", text: img.shortLabel })
+        ]);
+        gallery.appendChild(link);
+      }
+      if (gallery.childNodes.length) article.appendChild(gallery);
+      else article.appendChild(el("p", { class: "dim small", text: "图片指针未通过白名单目录校验（仅允许 data/raw/experiments/ 或 data/raw/m0b/），已跳过展示。" }));
+    }
+
+    if (card.artifacts.length) {
+      article.appendChild(el("h4", { text: "原始附件 artifacts（" + card.artifacts.length + " 个）" }));
+      const list = el("ul", { class: "clean artifact-list" });
+      for (const a of card.artifacts) {
+        const href = safeLabAssetHref(a.href);
+        if (href === "#") continue;
+        const row = el("li", { class: "artifact-row" }, [
+          el("a", { href: href, target: "_blank", rel: "noopener noreferrer", text: a.label }),
+          el("span", { class: "dim small", text: "（" + stripQuery(href) + "）" })
+        ]);
+        if (a.isJson) {
+          row.appendChild(el("button", {
+            class: "btn secondary small-btn",
+            type: "button",
+            text: "查看原始 JSON",
+            onclick: () => toggleRawPreview(href)
+          }));
+        }
+        list.appendChild(row);
+      }
+      if (list.childNodes.length) article.appendChild(list);
+    }
+
+    return article;
+  }
+
+  function renderExperimentsPage(report) {
+    const model = experimentCardsModel(report);
+    const frag = document.createDocumentFragment();
+
+    frag.appendChild(el("div", { class: "page-head" }, [
+      el("div", { class: "head-row" }, [
+        el("h2", { text: "实验与原型实测 · experiments" }),
+        badge(model.count + " 条实验 · 已实测 " + model.measuredCount + " · 待实测 " + model.pendingCount, model.count > 0 ? "pass" : "pending")
+      ]),
+      el("p", { text: "展示 report.experiments 数组中的各项实验记录（M0b 采样、M1 批原型、mountIR、缺陷复现与基线附件等）。status: prototype-measured 仅代表原型/采样数据已产出，不代表对应阶段统一硬门通过。" })
+    ]));
+
+    const previewPanel = renderRawPreviewPanel();
+    if (previewPanel) frag.appendChild(previewPanel);
+
+    if (model.empty) {
+      frag.appendChild(el("section", { class: "panel empty-panel", id: "experiments-empty-state" }, [
+        el("h3", { text: "暂无额外实验实测数据" }),
+        el("p", { class: "empty", text: "暂无额外实验实测数据：report.experiments " + (Array.isArray(report.experiments) ? "为空数组" : "字段缺失") + "（当 ../audit/reports 下尚无 M0b / M1 / mountIR / divergences / baseline 额外报告源时，收集器按契约输出空数组）。" }),
+        el("div", { class: "links-row" }, [
+          el("a", { class: "chip-link", href: "#/overview", text: "返回阶段总览查看路线图 →" }),
+          el("a", { class: "chip-link", href: "#/raw", text: "查看原始报告与门禁口径 →" })
+        ])
+      ]));
+      return frag;
+    }
+
+    const listBox = el("div", { class: "experiment-list" });
+    for (const card of model.items) listBox.appendChild(renderExperimentCard(card));
+    frag.appendChild(listBox);
+    return frag;
   }
 
   function renderView(opts) {
@@ -1264,6 +2400,8 @@
     }
 
     if (state.route.page === "raw") view.appendChild(renderRawPage(state.report));
+    else if (state.route.page === "m0b") view.appendChild(renderM0bPage(state.report));
+    else if (state.route.page === "experiments") view.appendChild(renderExperimentsPage(state.report));
     else if (state.route.page === "template" || state.route.page === "game") view.appendChild(renderGamePage(state.report, state.route));
     else view.appendChild(renderOverview(state.report));
 
@@ -1348,7 +2486,10 @@
     filterTemplates: filterTemplates,
     aggregateGroups: aggregateGroups,
     stripQuery: stripQuery,
-    safeRawHref: safeRawHref
+    safeRawHref: safeRawHref,
+    safeLabAssetHref: safeLabAssetHref,
+    m0bSummaryModel: m0bSummaryModel,
+    experimentCardsModel: experimentCardsModel
   };
 
   if (document.readyState === "loading") {
