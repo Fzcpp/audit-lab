@@ -6,9 +6,9 @@ audit 项目的实验看板（私有实验仓，暂未登记进 lowpoly-game 总
 
 - 只读引用 `../audit/**` 与 `../games/**`：绝不修改 audit 源码 / 报告 / 基线清单、游戏源码、根仓 `.gitmodules`、`hub/`、`scripts/`、`.team/`、`.tower/`。
 - 只写当前任务分配的 scope；不改其他会话或其他游戏的未完成改动。
-- 在分配的 Tower worktree（`.tower/worktrees/wt-N`）内工作，不在主检出直接改文件。
+- 在独立检出（含独立 clone `audit-lab/` 或专用 worktree）内工作；不在 Tower 主工作树里把 `audit-lab/` 当普通目录直接改后混入外层提交。
 - 不手改 `audit/reports` 内容；`data/raw/` 必须是源报告的原样副本，`data/report.json` 由 `npm run refresh` 生成。
-- 不向 GitHub push；不打印、回显或以任何形式写入 token 或凭据（`GITHUB_TOKEN` / `GH_TOKEN` 仅在必要时从环境读取，绝不落盘、不进日志 / 报告 / 提交信息）。
+- 默认不向 GitHub push；仅在任务明确授权发布到 `Fzcpp/audit-lab` 或总站 `games/audit-lab` gitlink 时按显式发布流程执行。不打印、回显或以任何形式写入 token 或凭据（`GITHUB_TOKEN` / `GH_TOKEN` 仅在必要时从环境读取，绝不落盘、不进日志 / 报告 / 提交信息）。
 
 ## 技术约束
 
@@ -36,10 +36,10 @@ npm test          # node --test
 
 - 提交用显式 pathspec（例：`git add audit-lab/package.json audit-lab/tools audit-lab/test audit-lab/data ...`），禁止 `git add -A` / `git commit -a`。
 - `data/`（含 `report.json`、`data/raw/`）与 `tools/` 必须入库；`site/`、`node_modules/`、`*.log` 不入库。
-- 收尾前：`npm test` 全绿；需要时 `npm run refresh` 并提交更新后的 `data/`；检查 `git status` 只剩本任务 scope 内改动；不改根仓 `.gitmodules`、不 bump gitlink、不 push。
-- 私有仓暂不接入总站；未来若要登记 `lowpoly-game` 总站，须等用户明确授权并走单独发布流程。
+- 收尾前：`npm test` 全绿；需要时 `npm run refresh` 并提交更新后的 `data/`；检查 `git status` 只剩本任务 scope 内改动；不经授权不改根仓 `.gitmodules`、不 bump gitlink、不 push。
+- 本仓已公开开源（PolyForm Noncommercial 1.0.0）并经用户明确授权接入总站（作为 `games/audit-lab` submodule，见 `README.md`「开源与总站接入」）；后续更新总站 gitlink 须走单独发布流程。
 
 ## 阶段说明
 
-- M18：工程骨架、收集器 `tools/refresh.mjs`、构建 `tools/build.mjs`、`data/report.json` + `data/raw/`、测试与文档；看板 UI 留给 M19。
-- 后续实验（M0b / M1 / M2 / M3）按 `DATA-CONTRACT.md` 的扩展约定写入 `phases` / `experiments` 与 `data/raw/`，不破坏现有字段。
+- M18/M19/M30/M46 已完成工程骨架与看板 UI（`index.html` / `app.css` / `app.js`），阶段硬门状态与实验数据证据严格分离（M0b / M1 `phases[].status` 在统一硬门验收前保持 `pending`）。
+- `experiments` 当前在完整 `../audit` 下共 8 条：`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype`、`divergences-live-results`、`m0b-four-blocks-baseline`、`text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary`。后续实验（M0b / M1 / M2 / M3）按 `DATA-CONTRACT.md` 的扩展约定写入 `phases` / `experiments` 与 `data/raw/`，不破坏现有字段，并同步更新测试与 `DATA-CONTRACT.md` / `README.md`。

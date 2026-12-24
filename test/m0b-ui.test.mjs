@@ -189,9 +189,15 @@ test("m0bSummaryModel 与 experimentCardsModel 在真实完整 report.json 上�
   assert.ok(!JSON.stringify(m0b).includes("[object Object]"));
 
   const exp = api.experimentCardsModel(report);
-  assert.ok(exp.count >= 2, "实验卡片数量应 >= 2");
+  assert.equal(exp.count, 8, "当前已提交 report.json 实验卡片应为 8 条");
   assert.equal(exp.empty, false);
-  assert.ok(exp.imageCount >= 8, "画廊图片总数应 >= 8");
+  assert.ok(exp.imageCount >= 44, "画廊图片总数应 >= 44（batch 12 + mountIR 6 + text-pixel 26）");
+  const tpCard = exp.items.find((item) => item.id === "text-pixel-l1-gate");
+  assert.ok(tpCard && tpCard.images.length === 26, "text-pixel-l1-gate 画廊应含 26 张图");
+  for (const img of tpCard.images) {
+    assert.equal(api.safeLabAssetHref(img.src), img.src);
+    assert.ok(existsSync(path.join(pkgRoot, api.stripQuery(img.src))), "文字像素门图片存在：" + img.src);
+  }
   const m1 = exp.items.find((item) => item.id === "m1-batch-prototype");
   assert.ok(m1 && m1.images.length >= 8);
   assert.ok(m1.scalarMetrics.length > 0);

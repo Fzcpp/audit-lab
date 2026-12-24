@@ -23,13 +23,16 @@ export const HELP_TEXT = [
   "  reports/m1/BATCH-PROTOTYPE-REPORT.md、batch-prototype.json 及 batch-prototype/** 图片",
   "  reports/mountir/mountir-results.json（及 reports/mountir/ 下报告与图片）",
   "  reports/divergences/results.json、reports/baseline/c8b2f04-four-blocks.json",
+  "  reports/text-pixel-gate/text-pixel-gate-results.json、TEXT-PIXEL-GATE-REPORT.md 及目录内 PNG",
+  "  reports/remote-verify/linux-chromium-results.json、REMOTE-VERIFY-REPORT.md",
+  "  reports/ms1/ms1-audit-results.json、MS1-AUDIT-REPORT.md",
   "",
   "产物：",
   "  data/report.json               规范化看板数据（schemaVersion = audit-lab-1）",
   "  data/raw/m0a-results.json      源审计结果原样副本",
   "  data/raw/M0A-REPORT.md         源审计报告原样副本",
   "  data/raw/m0b/...               M0b 源报告原样副本（存在时）",
-  "  data/raw/experiments/...       M1 / mountIR / divergences / baseline 实验原始文件与图片（存在时）"
+  "  data/raw/experiments/...       M1 / mountIR / divergences / baseline / text-pixel-gate / remote-verify / ms1 原始文件与图片（存在时）"
 ].join("\n");
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);

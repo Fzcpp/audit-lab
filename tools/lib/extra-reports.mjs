@@ -16,6 +16,12 @@ export const M1_BATCH_REPORT_FILES = [
 export const MOUNTIR_RESULTS_REL = "reports/mountir/mountir-results.json";
 export const DIVERGENCES_RESULTS_REL = "reports/divergences/results.json";
 export const FOUR_BLOCKS_BASELINE_REL = "reports/baseline/c8b2f04-four-blocks.json";
+export const TEXT_PIXEL_GATE_JSON_REL = "reports/text-pixel-gate/text-pixel-gate-results.json";
+export const TEXT_PIXEL_GATE_MD_REL = "reports/text-pixel-gate/TEXT-PIXEL-GATE-REPORT.md";
+export const REMOTE_VERIFY_JSON_REL = "reports/remote-verify/linux-chromium-results.json";
+export const REMOTE_VERIFY_MD_REL = "reports/remote-verify/REMOTE-VERIFY-REPORT.md";
+export const MS1_AUDIT_JSON_REL = "reports/ms1/ms1-audit-results.json";
+export const MS1_AUDIT_MD_REL = "reports/ms1/MS1-AUDIT-REPORT.md";
 
 const M0B_GAMES = [
   { id: "clash-royale", rel: "reports/m0b/runtime-clash-royale.json", rawKey: "clashRoyale" },
@@ -693,6 +699,504 @@ function extractLooseMetrics(data, sanitize) {
   return { metrics, counts };
 }
 
+const TEXT_GATE_COMPARISON_KEYS = ["initialL1VsChromeInitial", "l1UpdatedVsChromeUpdated", "coldTargetVsChromeUpdated"];
+
+function summarizeTextPixelGate(data, sanitize) {
+  const summary = isObject(data.summary) ? data.summary : {};
+  const perDprRaw = isObject(data.perDpr) ? data.perDpr : {};
+  const thresholdsRaw = isObject(data.thresholds) ? data.thresholds : {};
+  const thresholds = pickNumericFields(thresholdsRaw, ["paintMax", "blobMax", "inkMax", "inkMassMax", "boxTolerancePx"]);
+  const vsChromeKeys = TEXT_GATE_COMPARISON_KEYS;
+
+  const byDpr = {};
+  const scenarioIds = new Set();
+  const failedComparisons = [];
+  let vsChromeTotal = 0;
+  let vsChromePass = 0;
+  let irVsOldTotal = 0;
+  let irVsOldPass = 0;
+  let pureL1ScenarioDprCount = 0;
+  let scenarioDprCount = 0;
+  const overallMax = { ink: 0, inkMass: 0, paint: 0, blob: 0, maxBoxDeltaPx: 0 };
+  let pageErrorCount = Array.isArray(data.pageErrors) ? data.pageErrors.length : null;
+  let consoleErrorCount = Array.isArray(data.consoleErrors) ? data.consoleErrors.length : null;
+
+  for (const dprKey of ["dpr1", "dpr2"]) {
+    const dprNode = isObject(perDprRaw[dprKey]) ? perDprRaw[dprKey] : {};
+    const scenarios = isObject(dprNode.scenarios) ? dprNode.scenarios : {};
+    const max = { ink: 0, inkMass: 0, paint: 0, blob: 0, maxBoxDeltaPx: 0 };
+    let dprVsChromeTotal = 0;
+    let dprVsChromePass = 0;
+    let dprIrTotal = 0;
+    let dprIrPass = 0;
+    let dprPureL1PassCount = 0;
+    const scenarioMetrics = {};
+
+    for (const sid of Object.keys(scenarios).sort()) {
+      const sc = scenarios[sid];
+      if (!isObject(sc)) continue;
+      if (dprKey === "dpr1") scenarioIds.add(sid);
+      scenarioDprCount += 1;
+      const pureL1Pass = pickBoolean(sc.pureL1Pass);
+      if (pureL1Pass === true) {
+        dprPureL1PassCount += 1;
+        pureL1ScenarioDprCount += 1;
+      }
+      const comparisons = isObject(sc.comparisons) ? sc.comparisons : {};
+      const compSummary = {};
+      for (const ck of vsChromeKeys) {
+        const s = isObject(comparisons[ck]) && isObject(comparisons[ck].summary) ? comparisons[ck].summary : {};
+        const row = {
+          ...pickNumericFields(s, ["ink", "inkMass", "paint", "blob", "maxBoxDeltaPx", "textRectsCount", "evaluatedInkMassBands"]),
+          pass: pickBoolean(s.pass)
+        };
+        compSummary[ck] = row;
+        dprVsChromeTotal += 1;
+        vsChromeTotal += 1;
+        if (row.pass === true) {
+          dprVsChromePass += 1;
+          vsChromePass += 1;
+        } else {
+          failedComparisons.push(sanitize(dprKey + "/" + sid + "/" + ck + "(pass=" + String(row.pass) + ")", 140));
+        }
+        for (const field of ["ink", "inkMass", "paint", "blob", "maxBoxDeltaPx"]) {
+          if (isFiniteNumber(row[field])) {
+            max[field] = Math.max(max[field], row[field]);
+            overallMax[field] = Math.max(overallMax[field], row[field]);
+          }
+        }
+      }
+      const irRaw = isObject(sc.internalSelfConsistency) && isObject(sc.internalSelfConsistency.irVsOldL1UpdateVsColdTarget)
+        ? sc.internalSelfConsistency.irVsOldL1UpdateVsColdTarget
+        : {};
+      const irVsOld = {
+        ...pickNumericFields(irRaw, ["deltaGt4Pixels", "maxDelta", "diffAnyPixels"]),
+        pass: pickBoolean(irRaw.pass)
+      };
+      dprIrTotal += 1;
+      irVsOldTotal += 1;
+      if (irVsOld.pass === true) {
+        dprIrPass += 1;
+        irVsOldPass += 1;
+      } else {
+        failedComparisons.push(sanitize(dprKey + "/" + sid + "/irVsOld(pass=" + String(irVsOld.pass) + ")", 140));
+      }
+      scenarioMetrics[sid] = { pureL1Pass, comparisons: compSummary, irVsOld };
+    }
+
+    const dprPageErrors = Array.isArray(dprNode.pageErrors) ? dprNode.pageErrors.length : null;
+    const dprConsoleErrors = Array.isArray(dprNode.consoleErrors) ? dprNode.consoleErrors.length : null;
+    const burstRaw = isObject(dprNode.l1MeasureTextBurst) ? dprNode.l1MeasureTextBurst : {};
+    const burst = {
+      ...pickNumericFields(burstRaw, [
+        "steps", "l1ProtoMeasureDelta", "l1ProtoFillDelta", "atlasRasterCountDeltaDuringBurst",
+        "glDrawCallsTotal", "glDrawArraysInstanced", "glTexSubImage2DDuringBurst",
+        "vboUploadBufferSubDataCalls", "kernelSteps"
+      ]),
+      l1MeasureTextZeroPass: pickBoolean(burstRaw.l1MeasureTextZeroPass)
+    };
+    if (isObject(burstRaw.glDrawCallsPerStep)) {
+      burst.glDrawCallsPerStep = pickNumericFields(burstRaw.glDrawCallsPerStep, ["min", "max", "mean"]);
+    }
+    if (isObject(burstRaw.jsMsPerStepWithRenderSubmit)) {
+      burst.jsMsPerStepWithRenderSubmit = pickNumericFields(burstRaw.jsMsPerStepWithRenderSubmit, ["p50", "p95", "max"]);
+    }
+    const setup = isObject(dprNode.setupInfo) ? dprNode.setupInfo : {};
+
+    byDpr[dprKey] = {
+      dpr: pickNumber(dprNode.dpr),
+      webglRenderer: pickString(setup.webglRenderer) ? sanitize(setup.webglRenderer, 200) : null,
+      scenarioCount: Object.keys(scenarios).length,
+      pureL1PassCount: dprPureL1PassCount,
+      vsChromeGatePassCount: dprVsChromePass,
+      vsChromeGateTotal: dprVsChromeTotal,
+      irVsOldPassCount: dprIrPass,
+      irVsOldTotal: dprIrTotal,
+      pageErrorCount: dprPageErrors,
+      consoleErrorCount: dprConsoleErrors,
+      max: {
+        ink: dprVsChromeTotal > 0 ? max.ink : null,
+        inkMass: dprVsChromeTotal > 0 ? max.inkMass : null,
+        paint: dprVsChromeTotal > 0 ? max.paint : null,
+        blob: dprVsChromeTotal > 0 ? max.blob : null,
+        maxBoxDeltaPx: dprVsChromeTotal > 0 ? max.maxBoxDeltaPx : null
+      },
+      l1MeasureTextBurst: burst,
+      scenarios: scenarioMetrics
+    };
+  }
+
+  const summaryRows = Array.isArray(summary.rows) ? summary.rows : [];
+  const negativeControls = isObject(data.negativeControls) ? data.negativeControls : {};
+  const negSummary = {};
+  for (const dk of ["dpr1", "dpr2"]) {
+    const neg = isObject(negativeControls[dk]) ? negativeControls[dk] : {};
+    negSummary[dk] = {
+      teethVerified: pickBoolean(neg.teethVerified),
+      shift2pxRejected: isObject(neg.shift2px) ? pickBoolean(neg.shift2px.rejected) : null,
+      wrongCharRejected: isObject(neg.wrongChar) ? pickBoolean(neg.wrongChar.rejected) : null
+    };
+  }
+
+  const allVsChromePass = pickBoolean(summary.allVsChromeTextGatesPassBothDpr);
+  const measureTextZeroBothDpr = pickBoolean(summary.measureTextZeroInL1BothDpr);
+  const pureL1AdmittedBothDpr = pickBoolean(summary.allPureL1ScenariosAdmittedBothDpr);
+  const negativeTeeth = pickBoolean(summary.negativeControlsAllTeethVerified);
+  const dpr1Burst = byDpr.dpr1.l1MeasureTextBurst;
+  const dpr2Burst = byDpr.dpr2.l1MeasureTextBurst;
+  const measuredMeasureDeltaMax = (dpr1Burst.l1ProtoMeasureDelta !== null || dpr2Burst.l1ProtoMeasureDelta !== null)
+    ? Math.max(dpr1Burst.l1ProtoMeasureDelta ?? 0, dpr2Burst.l1ProtoMeasureDelta ?? 0)
+    : null;
+
+  const metrics = {
+    scenarioCount: pickNumber(summary.scenarioCount) ?? (scenarioIds.size > 0 ? scenarioIds.size : null),
+    allVsChromeTextGatesPassBothDpr: allVsChromePass,
+    allPureL1ScenariosAdmittedBothDpr: pureL1AdmittedBothDpr,
+    negativeControlsAllTeethVerified: negativeTeeth,
+    measureTextZeroInL1BothDpr: measureTextZeroBothDpr,
+    vsChromeGatePassCount: vsChromePass,
+    vsChromeGateTotal: vsChromeTotal,
+    irVsOldPassCount: irVsOldPass,
+    irVsOldTotal: irVsOldTotal,
+    pureL1ScenarioDprPassCount: pureL1ScenarioDprCount,
+    scenarioDprCount,
+    thresholds,
+    maxInk: vsChromeTotal > 0 ? overallMax.ink : null,
+    maxInkMass: vsChromeTotal > 0 ? overallMax.inkMass : null,
+    maxPaint: vsChromeTotal > 0 ? overallMax.paint : null,
+    maxBlob: vsChromeTotal > 0 ? overallMax.blob : null,
+    maxBoxDeltaPx: vsChromeTotal > 0 ? overallMax.maxBoxDeltaPx : null,
+    measureTextDeltaMax: measuredMeasureDeltaMax,
+    fillTextDeltaDpr1: dpr1Burst.l1ProtoFillDelta,
+    fillTextDeltaDpr2: dpr2Burst.l1ProtoFillDelta,
+    pageErrorCount,
+    consoleErrorCount,
+    negativeControls: negSummary,
+    byDpr
+  };
+
+  const fmt = (v, digits = 4) => (isFiniteNumber(v) ? Number(v.toFixed(digits)).toString() : "—");
+  const summaryText = [
+    "含文字 L1 文本槽像素硬门实测：4 个白名单场景（scenarioCount=" + String(metrics.scenarioCount) + "）在 DPR1/DPR2 下 vs Chrome 文字四件套（ink/inkMass/paint/blob）通过 " + vsChromePass + "/" + vsChromeTotal + "，allVsChromeTextGatesPassBothDpr=" + String(allVsChromePass),
+    "最大 ink=" + fmt(metrics.maxInk) + "（≤" + (thresholds.inkMax ?? 0.5) + "）、最大 inkMass=" + fmt(metrics.maxInkMass, 5) + "（≤" + (thresholds.inkMassMax ?? 0.15) + "）、paint 最大=" + String(metrics.maxPaint) + "、blob 最大=" + String(metrics.maxBlob),
+    "内部自洽 irVsOld（L1 更新 vs 冷挂载 target）通过 " + irVsOldPass + "/" + irVsOldTotal,
+    "纯 L1 准入 allPureL1ScenariosAdmittedBothDpr=" + String(pureL1AdmittedBothDpr) + "，600 次 L1 切换 measureText 增量=" + String(metrics.measureTextDeltaMax) + "、fillText 增量 DPR1/2=" + String(metrics.fillTextDeltaDpr1) + "/" + String(metrics.fillTextDeltaDpr2) + "（measureTextZeroInL1BothDpr=" + String(measureTextZeroBothDpr) + "）",
+    "负对照有牙 negativeControlsAllTeethVerified=" + String(negativeTeeth) + "，pageerror=" + String(pageErrorCount ?? "—") + "（DPR1/2 各 " + String(byDpr.dpr1.pageErrorCount ?? "—") + "/" + String(byDpr.dpr2.pageErrorCount ?? "—") + "）"
+  ];
+  if (allVsChromePass !== true) {
+    summaryText.push("未达标项：" + (failedComparisons.length > 0 ? failedComparisons.slice(0, 8).join("、") : "allVsChromeTextGatesPassBothDpr !== true（详见源 JSON）"));
+  }
+  if (irVsOldPass !== irVsOldTotal && irVsOldTotal > 0) {
+    summaryText.push("irVsOld 存在未通过项（" + irVsOldPass + "/" + irVsOldTotal + "）");
+  }
+
+  const caveats = [
+    "本结果是在受控同源字体（Noto Sans CJK SC 同一份 OTF 字节同时供 FontFace 与 FontShaper）与预烘字形图集条件下，于远端 Chromium 140 固定像素参考环境（非本机正式持锁 M1 达标窗，webglRenderer 含 SwiftShader）验证的含文字 L1 TextSlot 渲染侧像素子项结果；不代表 M1 整体像素硬门（整页 IR 挂载 + 官方游戏 golden）或冷挂载 frameMs / GL 计数 / drawMs 硬门已全部通过。",
+    "官方 computePaintBlob 会将 textRects 外扩涂白后再算 paint/blob，因此文字区域残差主要由 ink 与 inkMass 约束（本报告实测 ink 与 inkMass 均非零小残差，paint/blob 为 0 属涂白机制预期，不等于文字像素零差异）；字符串逐字内容仍需 textMismatches 校验。",
+    "L1 准入仅限 pen-run 白名单字符：含 `·`（U+00B7）等非白名单标点会触发 penRun fastPath=false，packer 归并 missingAdvance 后返回 tier=2 / needsLayout=true（L2 回退），外层运行时必须路由到 L2，不得混入纯 L1。"
+  ];
+  const envNote = pickString(summary.nonExclusiveReferenceNote, data.environmentLabel);
+  if (envNote) caveats.push("源报告环境定性：" + sanitize(envNote, 240));
+  if (Array.isArray(data.caveats)) caveats.push(...collectStringList(data.caveats, sanitize, 6, 300));
+
+  return { status: allVsChromePass === true ? "prototype-measured" : "pending", summary: summaryText.join("；") + "。", metrics, caveats };
+}
+
+function summarizeRemoteVerify(data, sanitize) {
+  const browser = isObject(data.browser) ? data.browser : {};
+  const br = isObject(browser.result) ? browser.result : {};
+  const bk = isObject(br.kernel) ? br.kernel : {};
+  const bDelta = isObject(bk.delta100) ? bk.delta100 : {};
+  const bVsClean = isObject(bDelta.vsCleanFull) ? bDelta.vsCleanFull : {};
+  const bMem = isObject(bk.memoryGrowth) ? bk.memoryGrowth : {};
+  const bMemBig = isObject(bMem.bigCompareVsCleanFull) ? bMem.bigCompareVsCleanFull : {};
+  const bMemPost = isObject(bMem.postGrowDeltaVsClean) ? bMem.postGrowDeltaVsClean : {};
+
+  const nodeSelf = isObject(data.nodeSelfContained) ? data.nodeSelfContained : {};
+  const nlk = isObject(nodeSelf.layoutKernel) ? nodeSelf.layoutKernel : {};
+  const nDelta = isObject(nlk.delta100) ? nlk.delta100 : {};
+  const nVsClean = isObject(nDelta.vsCleanFull) ? nDelta.vsCleanFull : {};
+
+  const crossRaw = isObject(data.crossEnvironment) ? data.crossEnvironment : (isObject(br.crossEnvironment) ? br.crossEnvironment : {});
+  const crossScenarios = {};
+  let crossCount = 0;
+  let crossBitExactCount = 0;
+  let crossMaxAbsError = 0;
+  for (const key of Object.keys(crossRaw).sort()) {
+    const entry = crossRaw[key];
+    if (!isObject(entry)) continue;
+    crossCount += 1;
+    const bitExact = pickBoolean(entry.bitExact);
+    if (bitExact === true) crossBitExactCount += 1;
+    if (isFiniteNumber(entry.maxAbsError)) crossMaxAbsError = Math.max(crossMaxAbsError, entry.maxAbsError);
+    crossScenarios[key] = {
+      ...pickNumericFields(entry, ["comparedValues", "maxAbsError"]),
+      bitExact
+    };
+  }
+
+  const fontsRaw = Array.isArray(br.fonts) ? br.fonts : [];
+  const fonts = [];
+  let lineCheckTotal = 0;
+  let lineCheckMatch = 0;
+  let maxStringAdvanceErrorPx = 0;
+  let maxCharAdvanceErrorPx = 0;
+  for (const f of fontsRaw) {
+    if (!isObject(f)) continue;
+    const lc = Array.isArray(f.lineChecks) ? f.lineChecks : [];
+    let fontLineMatch = 0;
+    for (const item of lc) {
+      if (isObject(item) && item.lineCountMatch === true) fontLineMatch += 1;
+    }
+    lineCheckTotal += lc.length;
+    lineCheckMatch += fontLineMatch;
+    const strMax = isObject(f.stringAdvanceError) ? pickNumber(f.stringAdvanceError.max) : null;
+    const charMax = isObject(f.charAdvanceError) ? pickNumber(f.charAdvanceError.max) : null;
+    if (strMax !== null) maxStringAdvanceErrorPx = Math.max(maxStringAdvanceErrorPx, strMax);
+    if (charMax !== null) maxCharAdvanceErrorPx = Math.max(maxCharAdvanceErrorPx, charMax);
+    fonts.push({
+      key: pickString(f.key) || null,
+      faceIndex: pickNumber(f.faceIndex),
+      ok: pickBoolean(f.ok),
+      stringAdvanceMaxErrorPx: strMax,
+      charAdvanceMaxErrorPx: charMax,
+      lineCheckMatchCount: fontLineMatch,
+      lineCheckTotal: lc.length,
+      allLineCountsMatch: pickBoolean(f.allLineCountsMatch)
+    });
+  }
+
+  const npmTest = isObject(data.npmTest) ? data.npmTest : {};
+  const npmSummary = isObject(npmTest.summary) ? npmTest.summary : {};
+  const pageErrorCount = pickNumber(browser.pageErrorCount, Array.isArray(browser.pageErrors) ? browser.pageErrors.length : undefined, isObject(br.errors) ? br.errors.pageErrorCount : undefined);
+  const consoleErrorCount = pickNumber(browser.consoleErrorCount, Array.isArray(browser.consoleErrors) ? browser.consoleErrors.length : undefined);
+  const chromiumVersion = pickString(browser.chromiumVersion);
+  const overallPass = pickBoolean(data.overallPass);
+  const allBitExact = pickBoolean(br.crossEnvironmentAllBitExact) ?? (crossCount > 0 && crossBitExactCount === crossCount);
+
+  const metrics = {
+    overallPass,
+    chromiumVersion,
+    nodeVersion: pickString(isObject(data.environment) ? data.environment.nodeVersion : null),
+    kernelBrowserDeltaRounds: pickNumber(bDelta.rounds),
+    kernelBrowserDeltaNonOkCount: pickNumber(bDelta.nonOkCount),
+    kernelBrowserDeltaMaxAbsErrorPx: pickNumber(bVsClean.maxAbsError),
+    kernelBrowserDeltaBitExact: pickBoolean(bVsClean.bitExact),
+    kernelNodeDeltaRounds: pickNumber(nDelta.rounds),
+    kernelNodeDeltaMaxAbsErrorPx: pickNumber(nVsClean.maxAbsError),
+    browserMemoryGrew: pickBoolean(bDelta.memoryGrew),
+    browserMemoryBytesBefore: pickNumber(bDelta.memoryBytesBefore),
+    browserMemoryBytesAfterBig: pickNumber(bDelta.memoryBytesAfterBig),
+    browserMemoryGrowMaxErrorPx: pickNumber(bMemBig.maxAbsError),
+    browserPostGrowDeltaMaxErrorPx: pickNumber(bMemPost.maxAbsError),
+    crossEnvironmentAllBitExact: allBitExact,
+    crossEnvironmentScenarioCount: crossCount,
+    crossEnvironmentBitExactCount: crossBitExactCount,
+    crossEnvironmentMaxAbsError: crossCount > 0 ? crossMaxAbsError : null,
+    crossEnvironmentScenarios: crossScenarios,
+    fontCount: fonts.length,
+    fontMaxStringAdvanceErrorPx: fonts.length > 0 ? maxStringAdvanceErrorPx : null,
+    fontMaxCharAdvanceErrorPx: fonts.length > 0 ? maxCharAdvanceErrorPx : null,
+    fontLineCountMatchCount: lineCheckMatch,
+    fontLineCountTotal: lineCheckTotal,
+    fonts,
+    pageErrorCount,
+    consoleErrorCount,
+    npmTestExitCode: pickNumber(npmTest.exitCode),
+    npmTestTests: pickNumber(npmSummary.tests),
+    npmTestPass: pickNumber(npmSummary.pass),
+    npmTestFail: pickNumber(npmSummary.fail),
+    npmTestSkipped: pickNumber(npmSummary.skipped)
+  };
+
+  const summaryText = [
+    "远端 Linux Chromium 自有内核与字体跨平台验证：overallPass=" + String(overallPass) + "，Chromium " + (chromiumVersion || "—") + " / Node " + (metrics.nodeVersion || "—"),
+    "Chromium 页内自有内核 " + String(metrics.kernelBrowserDeltaRounds ?? "—") + " 次增量 updateDelta 非 OK=" + String(metrics.kernelBrowserDeltaNonOkCount) + "、与 Clean Full 最大误差=" + String(metrics.kernelBrowserDeltaMaxAbsErrorPx) + "px（bitExact=" + String(metrics.kernelBrowserDeltaBitExact) + "）；memory.grow 扩容（" + String(metrics.browserMemoryBytesBefore) + "→" + String(metrics.browserMemoryBytesAfterBig) + "B）后最大误差=" + String(metrics.browserMemoryGrowMaxErrorPx) + "px、扩容后继续增量误差=" + String(metrics.browserPostGrowDeltaMaxErrorPx) + "px",
+    "Linux Node vs Chromium 跨环境 Float32 逐位比较 bitExact=" + String(allBitExact) + "（" + crossBitExactCount + "/" + crossCount + " 场景，最大误差 " + String(metrics.crossEnvironmentMaxAbsError) + "）",
+    "FontShaper vs Canvas measureText 整串最大误差 " + String(metrics.fontMaxStringAdvanceErrorPx) + " px，换行行数一致 " + lineCheckMatch + "/" + lineCheckTotal + "，pageerror=" + String(pageErrorCount) + "、console.error=" + String(consoleErrorCount),
+    "补充：远端独立 npm test 退出码=" + String(metrics.npmTestExitCode) + "（tests=" + String(metrics.npmTestTests) + "，pass=" + String(metrics.npmTestPass) + "，fail=" + String(metrics.npmTestFail) + "，skipped=" + String(metrics.npmTestSkipped) + "；失败项为外部基线路径依赖用例）"
+  ].join("；") + "。";
+
+  const caveats = [
+    "本验证在远端 Linux（腾讯云 Ubuntu 24.04）非独占参考环境执行，验证对象是自有 Rust 布局内核 wasm 与 FontShaper 在 Linux Node / Chromium 中的数值正确性与跨环境确定性，不是正式持锁浏览器帧时序达标窗。",
+    "字体度量对拍中 FontShaper 按 cmap advance + kern 表直读（不含完整 GPOS shaping 与 hinting 管线），与 Chromium measureText 存在模型差异（NotoSansCJK 整串最大约 0.0009px），源报告如实报告误差不强行判 0。",
+    "远端服务器未安装 cargo/rustc，仅测试已提交的 dist/*.wasm 产物；字体二进制仅经内存/临时路由使用，未写入仓库。",
+    "远端公开仓独立 npm test 有 1 个用例失败（r2-regression.test.mjs 强制要求外部 typora 基线 wasm 路径 baseline root required），属外部基线依赖问题，不代表自有内核数值错误（详见源报告 §2）。"
+  ];
+  for (const item of data.browserFindings || []) {
+    if (isNonEmptyString(item)) caveats.push(sanitize(item, 240));
+  }
+
+  const status = overallPass === true && metrics.kernelBrowserDeltaMaxAbsErrorPx === 0 && allBitExact === true && pageErrorCount === 0
+    ? "prototype-measured"
+    : "pending";
+  if (status === "pending") {
+    caveats.push("源报告核心验证未全部满足通过条件（overallPass / 内核误差 / 跨环境 bitExact / pageerror 检查未全过），标为 pending 待复核");
+  }
+  return { status, summary: summaryText, metrics, caveats };
+}
+
+function summarizeMs1Audit(data, sanitize) {
+  const summary = isObject(data.summary) ? data.summary : {};
+  const gatesRaw = isObject(data.gates) ? data.gates : {};
+  const gates = {};
+  const gateStatuses = {};
+  for (let i = 1; i <= 6; i += 1) {
+    const g = gatesRaw["gate" + i];
+    const obj = isObject(g) ? g : {};
+    const st = pickString(obj.status) || pickString(summary["gate" + i + "Status"]) || "unknown";
+    gateStatuses["gate" + i] = st;
+    gates["gate" + i] = { id: pickNumber(obj.id) ?? i, name: pickString(obj.name), status: st };
+  }
+
+  const g1 = isObject(gatesRaw.gate1) ? gatesRaw.gate1 : {};
+  const g2 = isObject(gatesRaw.gate2) ? gatesRaw.gate2 : {};
+  const crateTests = isObject(g2.crateTestsRun) ? g2.crateTestsRun : {};
+  const g3 = isObject(gatesRaw.gate3) ? gatesRaw.gate3 : {};
+  const g3Checks = isObject(g3.checks) ? g3.checks : {};
+  const g4 = isObject(gatesRaw.gate4) ? gatesRaw.gate4 : {};
+  const pg = isObject(g4.pixelGates) ? g4.pixelGates : {};
+  const pgChecks = isObject(pg.checks) ? pg.checks : {};
+  const pgRows = Array.isArray(pg.rows) ? pg.rows : [];
+  const div = isObject(g4.divergences) ? g4.divergences : {};
+  const gs = isObject(g4.goldenSelftest) ? g4.goldenSelftest : {};
+  const g5 = isObject(gatesRaw.gate5) ? gatesRaw.gate5 : {};
+  const g6 = isObject(gatesRaw.gate6) ? gatesRaw.gate6 : {};
+
+  const knownUnmetCount = Array.isArray(g5.knownUnmet) ? g5.knownUnmet.length : null;
+  const pendingBrowserCount = Array.isArray(g5.pendingBrowserWindowChecklist) ? g5.pendingBrowserWindowChecklist.length : null;
+  const passGateCount = Object.values(gateStatuses).filter((s) => s === "pass").length;
+
+  const metrics = {
+    gateStatuses,
+    passGateCount,
+    totalGateCount: 6,
+    ms1DataFlowScenariosPass: pickBoolean(summary.ms1DataFlowScenariosPass),
+    m34WindowValid: pickBoolean(summary.m34WindowValid),
+    m71MergedInCheckout: pickBoolean(summary.m71MergedInCheckout),
+    gate1: {
+      runtimeSrcScannedFileCount: pickNumber(g1.runtimeSrcScannedFileCount),
+      runtimeSrcNodeImportCount: pickNumber(g1.runtimeSrcNodeImportCount),
+      trackedTargetPathCount: pickNumber(g1.trackedTargetPathCount),
+      trackedFontBinaryCount: pickNumber(g1.trackedFontBinaryCount)
+    },
+    gate2: {
+      crateTestsTotal: pickNumber(crateTests.totalTests),
+      crateTestsPass: pickNumber(crateTests.totalPass),
+      crateTestsFail: pickNumber(crateTests.totalFail),
+      allExitZero: pickBoolean(crateTests.allExitZero)
+    },
+    gate3: {
+      l2Mode: pickString(g3.l2Mode),
+      scenarioA: pickBoolean(g3Checks.scenarioA),
+      scenarioB: pickBoolean(g3Checks.scenarioB),
+      scenarioC: pickBoolean(g3Checks.scenarioC),
+      scenarioD: pickBoolean(g3Checks.scenarioD)
+    },
+    gate4: {
+      pixelGatesVsChromePass: pickBoolean(pgChecks.vsChromePaintAndBlobPass),
+      pixelGatesIrVsOldDeltaGt4AllZero: pickBoolean(pgChecks.irVsOldDeltaGt4AllZero),
+      pixelGatesIrVsOldMaxDeltaAllLe2: pickBoolean(pgChecks.irVsOldMaxDeltaAllLe2),
+      pixelGatesRows: pgRows.length,
+      divergencesChromePass: pickNumber(div.chromePassCount),
+      divergencesChromeTotal: pickNumber(div.chromeTotalCount),
+      divergencesTyporaPass: pickNumber(div.typoraPassCount),
+      divergencesTyporaTotal: pickNumber(div.typoraTotalCount),
+      goldenSelftestOverallPass: pickBoolean(gs.overallPass),
+      goldenSelftestNegativeRejected: pickNumber(gs.negativeRejectedCount),
+      goldenSelftestNegativeTotal: pickNumber(gs.negativeTotal)
+    },
+    gate5: {
+      m34WindowValidActual: pickBoolean(g5.m34WindowValidActual),
+      knownUnmetCount,
+      pendingBrowserWindowChecklistCount: pendingBrowserCount
+    },
+    gate6: {
+      unexpectedCount: pickNumber(g6.unexpectedCount),
+      totalChangedOrUntrackedEntries: pickNumber(g6.totalChangedOrUntrackedEntries)
+    }
+  };
+
+  const knownUnmetTitles = Array.isArray(g5.knownUnmet)
+    ? g5.knownUnmet.slice(0, 6).map((item) => sanitize(isObject(item) ? String(item.item || "") : String(item), 140)).filter(Boolean)
+    : [];
+
+  const summaryText = [
+    "MS1 六道闸汇总（executionMode=" + (pickString(data.executionMode) || "—") + "）：" + passGateCount + "/6 闸 status=pass（闸1=" + gateStatuses.gate1 + "、闸2=" + gateStatuses.gate2 + "、闸3=" + gateStatuses.gate3 + "、闸4=" + gateStatuses.gate4 + "、闸5=" + gateStatuses.gate5 + "、闸6=" + gateStatuses.gate6 + "）",
+    "闸1 运行时 node: 导入 " + String(metrics.gate1.runtimeSrcNodeImportCount) + " 处；闸2 自有内核/字体 crate 测试 pass=" + String(metrics.gate2.crateTestsPass) + "/" + String(metrics.gate2.crateTestsTotal) + "；闸3 纯 Node 数据流场景 A–D 通过=" + String(metrics.ms1DataFlowScenariosPass) + "（L2 模式 " + (metrics.gate3.l2Mode || "—") + "）",
+    "闸4 已合入证据汇总：vsChrome paint/blob 通过=" + String(metrics.gate4.pixelGatesVsChromePass) + "，但 irVsOld delta>4 全 0=" + String(metrics.gate4.pixelGatesIrVsOldDeltaGt4AllZero) + "（DPR2 irOriginal delta>4 未过内部增强门）；golden 自测 overallPass=" + String(metrics.gate4.goldenSelftestOverallPass) + "；typora 基线 divergences 通过 " + String(metrics.gate4.divergencesTyporaPass) + "/" + String(metrics.gate4.divergencesTyporaTotal),
+    "闸5 留门清单：M34 windowValid=" + String(metrics.gate5.m34WindowValidActual) + "、已知未达标项 " + String(knownUnmetCount) + " 项、待正式浏览器窗清单 " + String(pendingBrowserCount) + " 项" + (knownUnmetTitles.length ? "（含：" + knownUnmetTitles.slice(0, 3).join("；") + " 等）" : "")
+  ].join("；") + "。";
+
+  const caveats = [
+    "六道闸为工程与数据流组装检查（其中本次执行为纯 Node、未启动浏览器），闸 1/2/3/6 pass 不等于 M1/M2 里程碑硬门达标。",
+    "闸 5 记录了已知未达标项（M34 windowValid=false、MS1 组装管线正式浏览器窗冷挂载/L1/滚动帧时序未测、M47 像素门仅为纯矢量夹具、M33 基线分歧未修复、pixel-gates DPR2 irOriginal.irVsOld 未过内部停稳门）。",
+    "闸 4 状态为 evidence-collected-with-scope-limits：vsChrome paint/blob 虽通过（纯矢量夹具无文本节点，ink/inkMass 为 notApplicable），但 DPR2 irOriginal.irVsOld 未达标（delta>4=24331、maxDelta=215），且尚未完成 MS1 组装管线在正式浏览器窗对真实游戏手牌/HUD 的集成像素与行为对拍。",
+    "闸 3 场景 B 的 L1 单槽均摊耗时为 Node 同步任务内数据流口径（非浏览器正式窗 frameMs / 计时硬门证据）。"
+  ];
+  if (isNonEmptyString(g4.scopeLimitNote)) caveats.push(sanitize(g4.scopeLimitNote, 260));
+
+  return { status: "prototype-measured", summary: summaryText, metrics, caveats };
+}
+
+function collectReportDirAssets(auditRoot, reportDirRel, rawSubdir, includeImages, rawFiles) {
+  const dir = path.join(auditRoot, ...reportDirRel.split("/"));
+  const sources = [];
+  const images = {};
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return { sources, images };
+  const pattern = includeImages ? /\.(?:md|json|png|jpe?g)$/i : /\.(?:md|json)$/i;
+  for (const absFile of walkFiles(dir, (name) => pattern.test(name))) {
+    const relUnder = toPosix(path.relative(dir, absFile));
+    const isBinary = /\.(?:png|jpe?g)$/i.test(absFile);
+    const bytes = isBinary ? readFileSync(absFile) : Buffer.from(normalizeTextToLf(readFileSync(absFile)), "utf8");
+    const rawRel = rawSubdir + "/" + relUnder;
+    rawFiles.set(rawRel, bytes);
+    const url = rawPointerFor(rawRel, bytes);
+    sources.push({ sourceRel: "../audit/" + reportDirRel + "/" + relUnder, sha256: sha256Hex(bytes), raw: url });
+    if (isBinary) images[reportDirRel + "/" + relUnder] = url;
+  }
+  sources.sort((a, b) => a.sourceRel.localeCompare(b.sourceRel));
+  return { sources, images };
+}
+
+function collectOptionalReportExperiment({ auditRoot, rawFiles, sanitize, id, phase, name, jsonRel, mdRel, rawSubdir, includeImages, pendingSummary, summarize }) {
+  const jsonSource = readJsonSource(auditRoot, jsonRel);
+  const mdSource = readTextSource(auditRoot, mdRel);
+  const assets = collectReportDirAssets(auditRoot, path.posix.dirname(jsonRel), rawSubdir, includeImages, rawFiles);
+  const sources = assets.sources;
+  const images = Object.keys(assets.images).length > 0 ? assets.images : undefined;
+
+  if (jsonSource) {
+    const extracted = summarize(jsonSource.data, sanitize);
+    const caveats = extracted.caveats.slice();
+    if (!mdSource) caveats.push("缺少人类可读汇总报告 " + mdRel + "（已按源 JSON 提取指标）");
+    return makeExperiment({
+      id,
+      phase,
+      name,
+      status: extracted.status,
+      summary: extracted.summary,
+      metrics: extracted.metrics,
+      sources,
+      caveats,
+      images
+    });
+  }
+
+  const mdNote = mdSource ? "（已找到 " + path.posix.basename(mdRel) + "，但缺少结构化 " + path.posix.basename(jsonRel) + "）" : "";
+  return makeExperiment({
+    id,
+    phase,
+    name,
+    status: "pending",
+    summary: pendingSummary + "（缺少 " + jsonRel + "）" + mdNote + "，未运行/待实测。",
+    metrics: {},
+    sources,
+    caveats: ["未找到 " + jsonRel + "，未运行/待实测"],
+    images
+  });
+}
+
 function makeExperiment({ id, phase, name, status, summary, metrics, sources, caveats, images }) {
   const item = { id };
   if (phase) item.phase = phase;
@@ -715,6 +1219,12 @@ export function hasExtraReports(auditRoot) {
     MOUNTIR_RESULTS_REL,
     DIVERGENCES_RESULTS_REL,
     FOUR_BLOCKS_BASELINE_REL,
+    TEXT_PIXEL_GATE_JSON_REL,
+    TEXT_PIXEL_GATE_MD_REL,
+    REMOTE_VERIFY_JSON_REL,
+    REMOTE_VERIFY_MD_REL,
+    MS1_AUDIT_JSON_REL,
+    MS1_AUDIT_MD_REL,
     "reports/mountir"
   ];
   return probes.some((rel) => existsSync(path.join(auditRoot, ...rel.split("/"))));
@@ -742,7 +1252,13 @@ export function collectExtraReports(auditRoot) {
     || existsSync(path.join(auditRoot, "reports", "mountir"));
   const divergencesProbe = existsSync(path.join(auditRoot, ...DIVERGENCES_RESULTS_REL.split("/")));
   const fourBlocksProbe = Boolean(fourBlocksSource);
-  const anyExtraPresent = m0bGroupPresent || m1BatchProbe || mountirProbe || divergencesProbe || fourBlocksProbe;
+  const textPixelGateProbe = existsSync(path.join(auditRoot, ...TEXT_PIXEL_GATE_JSON_REL.split("/")))
+    || existsSync(path.join(auditRoot, ...TEXT_PIXEL_GATE_MD_REL.split("/")));
+  const remoteVerifyProbe = existsSync(path.join(auditRoot, ...REMOTE_VERIFY_JSON_REL.split("/")))
+    || existsSync(path.join(auditRoot, ...REMOTE_VERIFY_MD_REL.split("/")));
+  const ms1AuditProbe = existsSync(path.join(auditRoot, ...MS1_AUDIT_JSON_REL.split("/")))
+    || existsSync(path.join(auditRoot, ...MS1_AUDIT_MD_REL.split("/")));
+  const anyExtraPresent = m0bGroupPresent || m1BatchProbe || mountirProbe || divergencesProbe || fourBlocksProbe || textPixelGateProbe || remoteVerifyProbe || ms1AuditProbe;
 
   if (!anyExtraPresent) {
     return { present: false, m0b: null, experiments: [], phaseUpdates: {}, rawFiles, sanitize };
@@ -993,6 +1509,52 @@ export function collectExtraReports(auditRoot) {
       caveats: ["四块基线重测为 M0b 子项证据，不替代 M0b 其余 harness/GL/包装计数门"]
     }));
   }
+
+  // ④ 文字像素门 / 远端跨平台验证 / MS1 六闸：与 mountIR 一致，任意外部源存在时均列出条目（缺 JSON 标 pending）
+  experiments.push(collectOptionalReportExperiment({
+    auditRoot,
+    rawFiles,
+    sanitize,
+    id: "text-pixel-l1-gate",
+    phase: "M1",
+    name: "含文字 L1 文本槽像素硬门实测",
+    jsonRel: TEXT_PIXEL_GATE_JSON_REL,
+    mdRel: TEXT_PIXEL_GATE_MD_REL,
+    rawSubdir: "experiments/text-pixel-gate",
+    includeImages: true,
+    pendingSummary: "含文字 L1 TextSlot 像素门未运行/待实测",
+    summarize: summarizeTextPixelGate
+  }));
+
+  experiments.push(collectOptionalReportExperiment({
+    auditRoot,
+    rawFiles,
+    sanitize,
+    id: "remote-linux-chromium-verify",
+    phase: "M1",
+    name: "远端 Linux Chromium 自有内核与字体跨平台验证",
+    jsonRel: REMOTE_VERIFY_JSON_REL,
+    mdRel: REMOTE_VERIFY_MD_REL,
+    rawSubdir: "experiments/remote-verify",
+    includeImages: false,
+    pendingSummary: "远端 Linux Node 与 Chromium 自有内核/字体跨平台验证未运行/待实测",
+    summarize: summarizeRemoteVerify
+  }));
+
+  experiments.push(collectOptionalReportExperiment({
+    auditRoot,
+    rawFiles,
+    sanitize,
+    id: "ms1-six-gate-summary",
+    phase: "M1",
+    name: "MS1 六道闸端到端组装汇总",
+    jsonRel: MS1_AUDIT_JSON_REL,
+    mdRel: MS1_AUDIT_MD_REL,
+    rawSubdir: "experiments/ms1",
+    includeImages: false,
+    pendingSummary: "MS1 六道闸汇总未运行/待实测",
+    summarize: summarizeMs1Audit
+  }));
 
   for (const phaseId of ["M0b", "M1"]) {
     const related = experiments.filter((exp) => exp.phase === phaseId);

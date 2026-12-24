@@ -381,6 +381,12 @@ test("mountIR / divergences / c8b2f04 四块基线存在时接入，缺失时跳
     assert.equal(byId["m0b-four-blocks-baseline"].metrics.windowValid, true);
     assert.equal(byId["m0b-four-blocks-baseline"].metrics.coldDeckFrameMs, 12.5);
 
+    for (const pendingId of ["text-pixel-l1-gate", "remote-linux-chromium-verify", "ms1-six-gate-summary"]) {
+      assert.equal(byId[pendingId].status, "pending", pendingId + " 缺失源 JSON 时应为 pending");
+      assert.ok(byId[pendingId].summary.includes("未运行/待实测"));
+      assert.deepEqual(byId[pendingId].metrics, {});
+    }
+
     assert.equal(report.m0b.evidenceStatus, "pending");
     assert.ok(report.m0b.summary.includes("未运行/待实测"));
 
@@ -390,6 +396,233 @@ test("mountIR / divergences / c8b2f04 四块基线存在时接入，缺失时跳
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+function makeTextPixelGateReport() {
+  const mkComp = (ink, pass) => ({
+    summary: { pass, ink, inkMass: 0.01, paint: 0, blob: 0, maxBoxDeltaPx: 0, textRectsCount: 2, evaluatedInkMassBands: 2 }
+  });
+  const mkScenario = (id) => ({
+    id,
+    pureL1Pass: true,
+    comparisons: {
+      initialL1VsChromeInitial: mkComp(0.32, true),
+      l1UpdatedVsChromeUpdated: mkComp(0.26, true),
+      coldTargetVsChromeUpdated: mkComp(0.26, true)
+    },
+    internalSelfConsistency: { irVsOldL1UpdateVsColdTarget: { deltaGt4Pixels: 0, maxDelta: 0, diffAnyPixels: 0, pass: true } }
+  });
+  const mkDpr = (dpr) => ({
+    dpr,
+    setupInfo: { webglRenderer: "ANGLE (SwiftShader Device (Subzero))" },
+    pageErrors: [],
+    consoleErrors: [],
+    scenarios: {
+      "hud-large-digits": mkScenario("hud-large-digits"),
+      "timer-l1-step": mkScenario("timer-l1-step")
+    },
+    l1MeasureTextBurst: { steps: 600, l1ProtoMeasureDelta: 0, l1ProtoFillDelta: 0, glDrawCallsTotal: 600, kernelSteps: 0, l1MeasureTextZeroPass: true }
+  });
+  return {
+    summary: {
+      scenarioCount: 2,
+      allPureL1ScenariosAdmittedBothDpr: true,
+      allVsChromeTextGatesPassBothDpr: true,
+      negativeControlsAllTeethVerified: true,
+      measureTextZeroInL1BothDpr: true,
+      nonExclusiveReferenceNote: "远端参考环境"
+    },
+    thresholds: { paintMax: 0.005, blobMax: 16, inkMax: 0.5, inkMassMax: 0.15 },
+    perDpr: { dpr1: mkDpr(1), dpr2: mkDpr(2) },
+    negativeControls: { dpr1: { teethVerified: true }, dpr2: { teethVerified: true } },
+    pageErrors: [],
+    consoleErrors: []
+  };
+}
+
+function makeRemoteVerifyReport() {
+  return {
+    overallPass: true,
+    environment: { nodeVersion: "v22.14.0" },
+    browser: {
+      chromiumVersion: "140.0.7339.16",
+      pageErrorCount: 0,
+      consoleErrorCount: 0,
+      result: {
+        crossEnvironmentAllBitExact: true,
+        kernel: {
+          delta100: { rounds: 100, nonOkCount: 0, memoryGrew: true, memoryBytesBefore: 1310720, memoryBytesAfterBig: 9043968, vsCleanFull: { maxAbsError: 0, bitExact: true } },
+          memoryGrowth: {
+            bigCompareVsCleanFull: { maxAbsError: 0, bitExact: true },
+            postGrowDeltaVsClean: { maxAbsError: 0, bitExact: true }
+          }
+        },
+        fonts: [
+          {
+            key: "noto-sans-cjk",
+            faceIndex: 2,
+            ok: true,
+            charAdvanceError: { max: 0.00003 },
+            stringAdvanceError: { max: 0.000885 },
+            lineChecks: [{ lineCountMatch: true }, { lineCountMatch: true }],
+            allLineCountsMatch: true
+          }
+        ]
+      }
+    },
+    crossEnvironment: {
+      "flex-row-chinese-mixed": { comparedValues: 60, maxAbsError: 0, bitExact: true }
+    },
+    npmTest: { exitCode: 1, summary: { tests: 1227, pass: 1147, fail: 1, skipped: 79 } }
+  };
+}
+
+function makeMs1Report() {
+  return {
+    executionMode: "pure-node-no-browser",
+    summary: {
+      gate1Status: "pass",
+      gate2Status: "pass",
+      gate3Status: "pass",
+      gate4Status: "evidence-collected-with-scope-limits",
+      gate5Status: "open-items-documented",
+      gate6Status: "pass",
+      m34WindowValid: false,
+      ms1DataFlowScenariosPass: true
+    },
+    gates: {
+      gate1: { id: 1, name: "自包含", status: "pass", runtimeSrcScannedFileCount: 84, runtimeSrcNodeImportCount: 0 },
+      gate2: { id: 2, name: "自有内核", status: "pass", crateTestsRun: { totalTests: 33, totalPass: 33, totalFail: 0, allExitZero: true } },
+      gate3: { id: 3, name: "数据流", status: "pass", l2Mode: "real-lk2", checks: { scenarioA: true, scenarioB: true, scenarioC: true, scenarioD: true } },
+      gate4: {
+        id: 4,
+        name: "像素证据",
+        status: "evidence-collected-with-scope-limits",
+        pixelGates: { checks: { vsChromePaintAndBlobPass: true, irVsOldDeltaGt4AllZero: false, irVsOldMaxDeltaAllLe2: false }, rows: [{}, {}] },
+        divergences: { chromePassCount: 93, chromeTotalCount: 93, typoraPassCount: 41, typoraTotalCount: 93 },
+        goldenSelftest: { overallPass: true, negativeRejectedCount: 15, negativeTotal: 15 },
+        scopeLimitNote: "非正式窗集成对拍"
+      },
+      gate5: { id: 5, name: "留门", status: "open-items-documented", m34WindowValidActual: false, knownUnmet: [{ item: "M34 windowValid=false" }, { item: "像素未过" }], pendingBrowserWindowChecklist: [1, 2, 3] },
+      gate6: { id: 6, name: "Git 卫生", status: "pass", unexpectedCount: 0 }
+    }
+  };
+}
+
+test("text-pixel-gate / remote-verify / ms1 报告存在时提取真实指标、复制图片与关联 M1 实验清单", () => {
+  const { dir, project, auditRoot } = makeLayout();
+  try {
+    writeFullExtraReports(auditRoot);
+    writeReportFile(auditRoot, "reports/mountir/mountir-results.json", { summary: { mounted: 3 } });
+    writeReportFile(auditRoot, "reports/text-pixel-gate/text-pixel-gate-results.json", makeTextPixelGateReport());
+    writeReportFile(auditRoot, "reports/text-pixel-gate/TEXT-PIXEL-GATE-REPORT.md", "# 含文字像素门报告\n");
+    writeReportFile(auditRoot, "reports/text-pixel-gate/dpr1-diff.png", TINY_PNG);
+    writeReportFile(auditRoot, "reports/remote-verify/linux-chromium-results.json", makeRemoteVerifyReport());
+    writeReportFile(auditRoot, "reports/remote-verify/REMOTE-VERIFY-REPORT.md", "# 远端验证\n");
+    writeReportFile(auditRoot, "reports/ms1/ms1-audit-results.json", makeMs1Report());
+    writeReportFile(auditRoot, "reports/ms1/MS1-AUDIT-REPORT.md", "# MS1 六闸\n");
+
+    const run = runRefreshCli(project, auditRoot);
+    assert.equal(run.status, 0, run.stderr);
+    const report = JSON.parse(readFileSync(path.join(project, "data", "report.json"), "utf8"));
+    const byId = Object.fromEntries(report.experiments.map((e) => [e.id, e]));
+
+    const tp = byId["text-pixel-l1-gate"];
+    assert.equal(tp.status, "prototype-measured");
+    assert.equal(tp.phase, "M1");
+    assert.equal(tp.metrics.allVsChromeTextGatesPassBothDpr, true);
+    assert.equal(tp.metrics.maxInk, 0.32);
+    assert.equal(tp.metrics.vsChromeGatePassCount, 12);
+    assert.equal(tp.metrics.vsChromeGateTotal, 12);
+    assert.equal(tp.metrics.measureTextDeltaMax, 0);
+    assert.equal(Object.keys(tp.images).length, 1);
+    const pngUrl = tp.images["reports/text-pixel-gate/dpr1-diff.png"];
+    assert.ok(pngUrl && tp.artifacts.includes(pngUrl));
+    assertSameBytes(readFileSync(path.join(project, pngUrl.split("?")[0])), TINY_PNG, "文字像素门 PNG 必须原字节复制");
+    assert.ok(tp.caveats.some((c) => c.includes("不代表 M1 整体像素硬门") || c.includes("不代表") && c.includes("M1")));
+    assert.ok(tp.caveats.some((c) => c.includes("U+00B7") || c.includes("L2 回退")));
+
+    const rv = byId["remote-linux-chromium-verify"];
+    assert.equal(rv.status, "prototype-measured");
+    assert.equal(rv.phase, "M1");
+    assert.equal(rv.metrics.chromiumVersion, "140.0.7339.16");
+    assert.equal(rv.metrics.kernelBrowserDeltaRounds, 100);
+    assert.equal(rv.metrics.kernelBrowserDeltaMaxAbsErrorPx, 0);
+    assert.equal(rv.metrics.browserMemoryGrowMaxErrorPx, 0);
+    assert.equal(rv.metrics.crossEnvironmentAllBitExact, true);
+    assert.equal(rv.metrics.fontMaxStringAdvanceErrorPx, 0.000885);
+    assert.equal(rv.metrics.fontLineCountMatchCount, 2);
+    assert.equal(rv.metrics.fontLineCountTotal, 2);
+    assert.equal(rv.metrics.pageErrorCount, 0);
+
+    const ms1 = byId["ms1-six-gate-summary"];
+    assert.equal(ms1.status, "prototype-measured");
+    assert.equal(ms1.phase, "M1");
+    assert.equal(ms1.metrics.gateStatuses.gate1, "pass");
+    assert.equal(ms1.metrics.gateStatuses.gate4, "evidence-collected-with-scope-limits");
+    assert.equal(ms1.metrics.gateStatuses.gate5, "open-items-documented");
+    assert.equal(ms1.metrics.gate4.pixelGatesIrVsOldDeltaGt4AllZero, false);
+    assert.equal(ms1.metrics.gate5.knownUnmetCount, 2);
+    assert.ok(ms1.caveats.some((c) => c.includes("不等于 M1/M2 里程碑硬门达标")));
+    assert.ok(ms1.caveats.some((c) => c.includes("闸 5") || c.includes("闸5")));
+
+    const m1Phase = report.phases.find((p) => p.id === "M1");
+    assert.equal(m1Phase.status, "pending", "M1 阶段硬门未验收前 status 必须保持 pending");
+    assert.equal(m1Phase.evidenceStatus, "measured");
+    for (const id of ["text-pixel-l1-gate", "remote-linux-chromium-verify", "ms1-six-gate-summary"]) {
+      assert.ok(m1Phase.experimentIds.includes(id), "M1 experimentIds 应包含 " + id);
+    }
+
+    for (const pointer of buildSite({ root: project, warn: () => {} }).rawPointers) {
+      assert.ok(existsSync(path.join(project, "site", pointer.split("?")[0])), "site raw 可达：" + pointer);
+    }
+
+    const failingText = makeTextPixelGateReport();
+    failingText.summary.allVsChromeTextGatesPassBothDpr = false;
+    failingText.perDpr.dpr1.scenarios["hud-large-digits"].comparisons.l1UpdatedVsChromeUpdated.summary.pass = false;
+    writeReportFile(auditRoot, "reports/text-pixel-gate/text-pixel-gate-results.json", failingText);
+    const runFail = runRefreshCli(project, auditRoot);
+    assert.equal(runFail.status, 0, runFail.stderr);
+    const reportFail = JSON.parse(readFileSync(path.join(project, "data", "report.json"), "utf8"));
+    const tpFail = reportFail.experiments.find((e) => e.id === "text-pixel-l1-gate");
+    assert.equal(tpFail.status, "pending", "allVsChromeTextGatesPassBothDpr=false 时实验状态应为 pending");
+    assert.ok(tpFail.summary.includes("未达标项"), "summary 必须写明未达标项");
+    assert.equal(tpFail.metrics.vsChromeGatePassCount, 11);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("已提交 data/report.json：实验清单为新 8 条且 M0b/M1 阶段 status 保持 pending、raw 指针全部存在", () => {
+  const committed = JSON.parse(readFileSync(path.join(pkgRoot, "data", "report.json"), "utf8"));
+  assert.deepEqual(committed.experiments.map((e) => e.id), [
+    "m0b-runtime-sampling",
+    "m1-batch-prototype",
+    "m1-mountir-prototype",
+    "divergences-live-results",
+    "m0b-four-blocks-baseline",
+    "text-pixel-l1-gate",
+    "remote-linux-chromium-verify",
+    "ms1-six-gate-summary"
+  ]);
+  for (const exp of committed.experiments) {
+    assert.equal(exp.status, "prototype-measured", exp.id + " 在已提交报告中应已实测");
+    assert.ok(!/undefined|NaN/.test(JSON.stringify(exp.metrics)), exp.id + " metrics 不得含 undefined/NaN");
+    for (const p of exp.artifacts) {
+      assert.ok(existsSync(path.join(pkgRoot, p.split("?")[0])), "raw 文件存在：" + p);
+    }
+  }
+  const m0b = committed.phases.find((p) => p.id === "M0b");
+  const m1 = committed.phases.find((p) => p.id === "M1");
+  assert.equal(m0b.status, "pending");
+  assert.equal(m1.status, "pending");
+  assert.deepEqual(m1.experimentIds, [
+    "m1-batch-prototype",
+    "m1-mountir-prototype",
+    "text-pixel-l1-gate",
+    "remote-linux-chromium-verify",
+    "ms1-six-gate-summary"
+  ]);
 });
 
 test("向后兼容：仅含 M0a 的 audit 根跨目录字节一致，与纯 M0a 基准一致；无关临时目录文件不影响", () => {

@@ -111,7 +111,10 @@
       "evidenceStatus": "measured",
       "experimentIds": [
         "m1-batch-prototype",
-        "m1-mountir-prototype"
+        "m1-mountir-prototype",
+        "text-pixel-l1-gate",
+        "remote-linux-chromium-verify",
+        "ms1-six-gate-summary"
       ],
       "evidenceSummary": "对应已接入实验的实测数据文件已到位；阶段 status 保持 pending，待统一硬门全部验收后再改为 done（未运行/待实测子项见 experiments）。"
     },
@@ -13403,6 +13406,878 @@
           "sourceRel": "../audit/reports/baseline/c8b2f04-four-blocks.json",
           "sha256": "30dd1bbe327af345683af9f8299ce9205c6102afd3296047286467c651eaba14",
           "raw": "data/raw/experiments/baseline/c8b2f04-four-blocks.json?v=30dd1bbe32"
+        }
+      ]
+    },
+    {
+      "id": "text-pixel-l1-gate",
+      "phase": "M1",
+      "name": "含文字 L1 文本槽像素硬门实测",
+      "status": "prototype-measured",
+      "summary": "含文字 L1 文本槽像素硬门实测：4 个白名单场景（scenarioCount=4）在 DPR1/DPR2 下 vs Chrome 文字四件套（ink/inkMass/paint/blob）通过 24/24，allVsChromeTextGatesPassBothDpr=true；最大 ink=0.3845（≤0.5）、最大 inkMass=0.02507（≤0.15）、paint 最大=0、blob 最大=0；内部自洽 irVsOld（L1 更新 vs 冷挂载 target）通过 8/8；纯 L1 准入 allPureL1ScenariosAdmittedBothDpr=true，600 次 L1 切换 measureText 增量=0、fillText 增量 DPR1/2=0/0（measureTextZeroInL1BothDpr=true）；负对照有牙 negativeControlsAllTeethVerified=true，pageerror=0（DPR1/2 各 0/0）。",
+      "metrics": {
+        "scenarioCount": 4,
+        "allVsChromeTextGatesPassBothDpr": true,
+        "allPureL1ScenariosAdmittedBothDpr": true,
+        "negativeControlsAllTeethVerified": true,
+        "measureTextZeroInL1BothDpr": true,
+        "vsChromeGatePassCount": 24,
+        "vsChromeGateTotal": 24,
+        "irVsOldPassCount": 8,
+        "irVsOldTotal": 8,
+        "pureL1ScenarioDprPassCount": 8,
+        "scenarioDprCount": 8,
+        "thresholds": {
+          "paintMax": 0.005,
+          "blobMax": 16,
+          "inkMax": 0.5,
+          "inkMassMax": 0.15,
+          "boxTolerancePx": 0.5
+        },
+        "maxInk": 0.384491030153969,
+        "maxInkMass": 0.025069448862312216,
+        "maxPaint": 0,
+        "maxBlob": 0,
+        "maxBoxDeltaPx": 0,
+        "measureTextDeltaMax": 0,
+        "fillTextDeltaDpr1": 0,
+        "fillTextDeltaDpr2": 0,
+        "pageErrorCount": 0,
+        "consoleErrorCount": 0,
+        "negativeControls": {
+          "dpr1": {
+            "teethVerified": true,
+            "shift2pxRejected": true,
+            "wrongCharRejected": true
+          },
+          "dpr2": {
+            "teethVerified": true,
+            "shift2pxRejected": true,
+            "wrongCharRejected": true
+          }
+        },
+        "byDpr": {
+          "dpr1": {
+            "dpr": 1,
+            "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+            "scenarioCount": 4,
+            "pureL1PassCount": 4,
+            "vsChromeGatePassCount": 12,
+            "vsChromeGateTotal": 12,
+            "irVsOldPassCount": 4,
+            "irVsOldTotal": 4,
+            "pageErrorCount": 0,
+            "consoleErrorCount": 0,
+            "max": {
+              "ink": 0.384491030153969,
+              "inkMass": 0.025069448862312216,
+              "paint": 0,
+              "blob": 0,
+              "maxBoxDeltaPx": 0
+            },
+            "l1MeasureTextBurst": {
+              "steps": 600,
+              "l1ProtoMeasureDelta": 0,
+              "l1ProtoFillDelta": 0,
+              "atlasRasterCountDeltaDuringBurst": 0,
+              "glDrawCallsTotal": 600,
+              "glDrawArraysInstanced": 600,
+              "glTexSubImage2DDuringBurst": 0,
+              "vboUploadBufferSubDataCalls": 1269,
+              "kernelSteps": 0,
+              "l1MeasureTextZeroPass": true,
+              "glDrawCallsPerStep": {
+                "min": 1,
+                "max": 1,
+                "mean": 1
+              },
+              "jsMsPerStepWithRenderSubmit": {
+                "p50": 0.20000000298023224,
+                "p95": 0.3999999985098839,
+                "max": 1.2999999970197678
+              }
+            },
+            "scenarios": {
+              "continuous-multichar": {
+                "pureL1Pass": true,
+                "comparisons": {
+                  "initialL1VsChromeInitial": {
+                    "ink": 0.22260563784692636,
+                    "inkMass": 0.004514969609794139,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "l1UpdatedVsChromeUpdated": {
+                    "ink": 0.2196500906515918,
+                    "inkMass": 0.0054019804415164074,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "coldTargetVsChromeUpdated": {
+                    "ink": 0.2196500906515918,
+                    "inkMass": 0.0054019804415164074,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  }
+                },
+                "irVsOld": {
+                  "deltaGt4Pixels": 0,
+                  "maxDelta": 0,
+                  "diffAnyPixels": 0,
+                  "pass": true
+                }
+              },
+              "hud-large-digits": {
+                "pureL1Pass": true,
+                "comparisons": {
+                  "initialL1VsChromeInitial": {
+                    "ink": 0.3241302733547183,
+                    "inkMass": 0.02476868110830266,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "l1UpdatedVsChromeUpdated": {
+                    "ink": 0.26524340604443175,
+                    "inkMass": 0.02159305808913381,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "coldTargetVsChromeUpdated": {
+                    "ink": 0.26524340604443175,
+                    "inkMass": 0.02159305808913381,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  }
+                },
+                "irVsOld": {
+                  "deltaGt4Pixels": 0,
+                  "maxDelta": 0,
+                  "diffAnyPixels": 0,
+                  "pass": true
+                }
+              },
+              "mixed-cn-en-label": {
+                "pureL1Pass": true,
+                "comparisons": {
+                  "initialL1VsChromeInitial": {
+                    "ink": 0.18081522382925164,
+                    "inkMass": 0.009549678175729825,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "l1UpdatedVsChromeUpdated": {
+                    "ink": 0.17665225996215858,
+                    "inkMass": 0.00992661534883621,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "coldTargetVsChromeUpdated": {
+                    "ink": 0.17665225996215858,
+                    "inkMass": 0.00992661534883621,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  }
+                },
+                "irVsOld": {
+                  "deltaGt4Pixels": 0,
+                  "maxDelta": 0,
+                  "diffAnyPixels": 0,
+                  "pass": true
+                }
+              },
+              "timer-l1-step": {
+                "pureL1Pass": true,
+                "comparisons": {
+                  "initialL1VsChromeInitial": {
+                    "ink": 0.3255703293685864,
+                    "inkMass": 0.025069448862312216,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "l1UpdatedVsChromeUpdated": {
+                    "ink": 0.384491030153969,
+                    "inkMass": 0.017680465064894513,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "coldTargetVsChromeUpdated": {
+                    "ink": 0.384491030153969,
+                    "inkMass": 0.017680465064894513,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  }
+                },
+                "irVsOld": {
+                  "deltaGt4Pixels": 0,
+                  "maxDelta": 0,
+                  "diffAnyPixels": 0,
+                  "pass": true
+                }
+              }
+            }
+          },
+          "dpr2": {
+            "dpr": 2,
+            "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+            "scenarioCount": 4,
+            "pureL1PassCount": 4,
+            "vsChromeGatePassCount": 12,
+            "vsChromeGateTotal": 12,
+            "irVsOldPassCount": 4,
+            "irVsOldTotal": 4,
+            "pageErrorCount": 0,
+            "consoleErrorCount": 0,
+            "max": {
+              "ink": 0.37214621015814153,
+              "inkMass": 0.012568203459436766,
+              "paint": 0,
+              "blob": 0,
+              "maxBoxDeltaPx": 0
+            },
+            "l1MeasureTextBurst": {
+              "steps": 600,
+              "l1ProtoMeasureDelta": 0,
+              "l1ProtoFillDelta": 0,
+              "atlasRasterCountDeltaDuringBurst": 0,
+              "glDrawCallsTotal": 600,
+              "glDrawArraysInstanced": 600,
+              "glTexSubImage2DDuringBurst": 0,
+              "vboUploadBufferSubDataCalls": 1269,
+              "kernelSteps": 0,
+              "l1MeasureTextZeroPass": true,
+              "glDrawCallsPerStep": {
+                "min": 1,
+                "max": 1,
+                "mean": 1
+              },
+              "jsMsPerStepWithRenderSubmit": {
+                "p50": 0.20000000298023224,
+                "p95": 0.6000000014901161,
+                "max": 2.9000000059604645
+              }
+            },
+            "scenarios": {
+              "continuous-multichar": {
+                "pureL1Pass": true,
+                "comparisons": {
+                  "initialL1VsChromeInitial": {
+                    "ink": 0.1232478174546481,
+                    "inkMass": 0.012568203459436766,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "l1UpdatedVsChromeUpdated": {
+                    "ink": 0.12196507738240552,
+                    "inkMass": 0.012243881087118158,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "coldTargetVsChromeUpdated": {
+                    "ink": 0.12196507738240552,
+                    "inkMass": 0.012243881087118158,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  }
+                },
+                "irVsOld": {
+                  "deltaGt4Pixels": 0,
+                  "maxDelta": 0,
+                  "diffAnyPixels": 0,
+                  "pass": true
+                }
+              },
+              "hud-large-digits": {
+                "pureL1Pass": true,
+                "comparisons": {
+                  "initialL1VsChromeInitial": {
+                    "ink": 0.30700989598361494,
+                    "inkMass": 0.0039997250541958795,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "l1UpdatedVsChromeUpdated": {
+                    "ink": 0.28712609015989776,
+                    "inkMass": 0.004536564616609007,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "coldTargetVsChromeUpdated": {
+                    "ink": 0.28712609015989776,
+                    "inkMass": 0.004536564616609007,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  }
+                },
+                "irVsOld": {
+                  "deltaGt4Pixels": 0,
+                  "maxDelta": 0,
+                  "diffAnyPixels": 0,
+                  "pass": true
+                }
+              },
+              "mixed-cn-en-label": {
+                "pureL1Pass": true,
+                "comparisons": {
+                  "initialL1VsChromeInitial": {
+                    "ink": 0.06332790077388785,
+                    "inkMass": 0.003044707658512502,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "l1UpdatedVsChromeUpdated": {
+                    "ink": 0.05834110688180304,
+                    "inkMass": 0.003541965963812954,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "coldTargetVsChromeUpdated": {
+                    "ink": 0.05834110688180304,
+                    "inkMass": 0.003541965963812954,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  }
+                },
+                "irVsOld": {
+                  "deltaGt4Pixels": 0,
+                  "maxDelta": 0,
+                  "diffAnyPixels": 0,
+                  "pass": true
+                }
+              },
+              "timer-l1-step": {
+                "pureL1Pass": true,
+                "comparisons": {
+                  "initialL1VsChromeInitial": {
+                    "ink": 0.3593925744144078,
+                    "inkMass": 0.004449364066501094,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "l1UpdatedVsChromeUpdated": {
+                    "ink": 0.37214621015814153,
+                    "inkMass": 0.004449364066501094,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  },
+                  "coldTargetVsChromeUpdated": {
+                    "ink": 0.37214621015814153,
+                    "inkMass": 0.004449364066501094,
+                    "paint": 0,
+                    "blob": 0,
+                    "maxBoxDeltaPx": 0,
+                    "textRectsCount": 2,
+                    "evaluatedInkMassBands": 2,
+                    "pass": true
+                  }
+                },
+                "irVsOld": {
+                  "deltaGt4Pixels": 0,
+                  "maxDelta": 0,
+                  "diffAnyPixels": 0,
+                  "pass": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "artifacts": [
+        "data/raw/experiments/text-pixel-gate/dpr1-continuous-multichar-chrome-target.png?v=c456c9d790",
+        "data/raw/experiments/text-pixel-gate/dpr1-continuous-multichar-diff.png?v=a0ae651df4",
+        "data/raw/experiments/text-pixel-gate/dpr1-continuous-multichar-l1-updated.png?v=60da23b9e7",
+        "data/raw/experiments/text-pixel-gate/dpr1-hud-large-digits-chrome-target.png?v=ca0c9290da",
+        "data/raw/experiments/text-pixel-gate/dpr1-hud-large-digits-diff.png?v=8086a40903",
+        "data/raw/experiments/text-pixel-gate/dpr1-hud-large-digits-l1-updated.png?v=fa9cc0439b",
+        "data/raw/experiments/text-pixel-gate/dpr1-mixed-cn-en-label-chrome-target.png?v=c3824d8c21",
+        "data/raw/experiments/text-pixel-gate/dpr1-mixed-cn-en-label-diff.png?v=d5e0dfdb71",
+        "data/raw/experiments/text-pixel-gate/dpr1-mixed-cn-en-label-l1-updated.png?v=a9218bf122",
+        "data/raw/experiments/text-pixel-gate/dpr1-negative-shift2px-diff.png?v=7ee0ca3cde",
+        "data/raw/experiments/text-pixel-gate/dpr1-timer-l1-step-chrome-target.png?v=fc8c73382d",
+        "data/raw/experiments/text-pixel-gate/dpr1-timer-l1-step-diff.png?v=60b891439d",
+        "data/raw/experiments/text-pixel-gate/dpr1-timer-l1-step-l1-updated.png?v=16fab436e1",
+        "data/raw/experiments/text-pixel-gate/dpr2-continuous-multichar-chrome-target.png?v=93149142a3",
+        "data/raw/experiments/text-pixel-gate/dpr2-continuous-multichar-diff.png?v=535c89f15d",
+        "data/raw/experiments/text-pixel-gate/dpr2-continuous-multichar-l1-updated.png?v=8f19dac15a",
+        "data/raw/experiments/text-pixel-gate/dpr2-hud-large-digits-chrome-target.png?v=71abc3feec",
+        "data/raw/experiments/text-pixel-gate/dpr2-hud-large-digits-diff.png?v=dfdfe58c8b",
+        "data/raw/experiments/text-pixel-gate/dpr2-hud-large-digits-l1-updated.png?v=9f8869a14d",
+        "data/raw/experiments/text-pixel-gate/dpr2-mixed-cn-en-label-chrome-target.png?v=66c8ac9ab3",
+        "data/raw/experiments/text-pixel-gate/dpr2-mixed-cn-en-label-diff.png?v=0a3eb71396",
+        "data/raw/experiments/text-pixel-gate/dpr2-mixed-cn-en-label-l1-updated.png?v=ba7ba4bb31",
+        "data/raw/experiments/text-pixel-gate/dpr2-negative-shift2px-diff.png?v=0e460b5b96",
+        "data/raw/experiments/text-pixel-gate/dpr2-timer-l1-step-chrome-target.png?v=690e56d14e",
+        "data/raw/experiments/text-pixel-gate/dpr2-timer-l1-step-diff.png?v=89982dadc3",
+        "data/raw/experiments/text-pixel-gate/dpr2-timer-l1-step-l1-updated.png?v=e0a73bbdb4",
+        "data/raw/experiments/text-pixel-gate/TEXT-PIXEL-GATE-REPORT.md?v=42ebbc412f",
+        "data/raw/experiments/text-pixel-gate/text-pixel-gate-results.json?v=46ea38041e"
+      ],
+      "caveats": [
+        "本结果是在受控同源字体（Noto Sans CJK SC 同一份 OTF 字节同时供 FontFace 与 FontShaper）与预烘字形图集条件下，于远端 Chromium 140 固定像素参考环境（非本机正式持锁 M1 达标窗，webglRenderer 含 SwiftShader）验证的含文字 L1 TextSlot 渲染侧像素子项结果；不代表 M1 整体像素硬门（整页 IR 挂载 + 官方游戏 golden）或冷挂载 frameMs / GL 计数 / drawMs 硬门已全部通过。",
+        "官方 computePaintBlob 会将 textRects 外扩涂白后再算 paint/blob，因此文字区域残差主要由 ink 与 inkMass 约束（本报告实测 ink 与 inkMass 均非零小残差，paint/blob 为 0 属涂白机制预期，不等于文字像素零差异）；字符串逐字内容仍需 textMismatches 校验。",
+        "L1 准入仅限 pen-run 白名单字符：含 `·`（U+00B7）等非白名单标点会触发 penRun fastPath=false，packer 归并 missingAdvance 后返回 tier=2 / needsLayout=true（L2 回退），外层运行时必须路由到 L2，不得混入纯 L1。",
+        "源报告环境定性：腾讯云 Linux Chromium 固定像素参考环境（/usr/local/bin/audit-with-browser-lock 串行浏览器锁内执行；非 M1 全链路组装正式达标窗）"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-continuous-multichar-chrome-target.png",
+          "sha256": "c456c9d7904c7313c7151c935e149d7e4dca6fb6ba8b3b30fb6e27a414f88a66",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-continuous-multichar-chrome-target.png?v=c456c9d790"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-continuous-multichar-diff.png",
+          "sha256": "a0ae651df4a8244a6552becdd128bbf90a6b367231b2d12014cd53d95bc0a273",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-continuous-multichar-diff.png?v=a0ae651df4"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-continuous-multichar-l1-updated.png",
+          "sha256": "60da23b9e7d237e177e9ca64123545eb1a8b2a7e46365d4458dda34a57c8ced5",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-continuous-multichar-l1-updated.png?v=60da23b9e7"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-hud-large-digits-chrome-target.png",
+          "sha256": "ca0c9290dac0223df80e6ebaf21ac10269d52bbb848d127974dd2026248a614d",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-hud-large-digits-chrome-target.png?v=ca0c9290da"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-hud-large-digits-diff.png",
+          "sha256": "8086a40903598704575b83009da22f610e4c589d9f8da003977064e8d52bd8a8",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-hud-large-digits-diff.png?v=8086a40903"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-hud-large-digits-l1-updated.png",
+          "sha256": "fa9cc0439b99394b54a37870861a6df0c5b86cc834c3de36d2b13939f6232a21",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-hud-large-digits-l1-updated.png?v=fa9cc0439b"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-mixed-cn-en-label-chrome-target.png",
+          "sha256": "c3824d8c21da61362a06a481e510d4c568681c894bbadd33bef9a9b5000588d0",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-mixed-cn-en-label-chrome-target.png?v=c3824d8c21"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-mixed-cn-en-label-diff.png",
+          "sha256": "d5e0dfdb7108ffd961cfec6501554c3c136ea9f9a4d28f0ee890f3beedfb842b",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-mixed-cn-en-label-diff.png?v=d5e0dfdb71"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-mixed-cn-en-label-l1-updated.png",
+          "sha256": "a9218bf1229a8392d91a72f5c87f7bc77241bd8ad1ee8d88b4e28294840a11a5",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-mixed-cn-en-label-l1-updated.png?v=a9218bf122"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-negative-shift2px-diff.png",
+          "sha256": "7ee0ca3cde2af5de2b10e59914e6cede8eb1a9586dfeaef1c8b629474ddc9745",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-negative-shift2px-diff.png?v=7ee0ca3cde"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-timer-l1-step-chrome-target.png",
+          "sha256": "fc8c73382d6a7b8f7164d27e3b6d8acd77c35cffda08e02670abfbeac7da86af",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-timer-l1-step-chrome-target.png?v=fc8c73382d"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-timer-l1-step-diff.png",
+          "sha256": "60b891439d9a5f6db632730de150ea0d96c6b33f09a3edce6e425432d4e4e5ee",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-timer-l1-step-diff.png?v=60b891439d"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr1-timer-l1-step-l1-updated.png",
+          "sha256": "16fab436e17c72d8a79556da0a6592e38e66466772a53b4a2d75465fa714b60f",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr1-timer-l1-step-l1-updated.png?v=16fab436e1"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-continuous-multichar-chrome-target.png",
+          "sha256": "93149142a355866979626d16f7c3d517f2f36d10c13209b5c28592e77c501dab",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-continuous-multichar-chrome-target.png?v=93149142a3"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-continuous-multichar-diff.png",
+          "sha256": "535c89f15dd59f69b0622b6ba732c83b88d413abd0ef26045ba3fb3fde02b1bf",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-continuous-multichar-diff.png?v=535c89f15d"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-continuous-multichar-l1-updated.png",
+          "sha256": "8f19dac15a13da9fd79b52e4de74f2a482c6102fb899a0f658dc1dc2878bfa28",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-continuous-multichar-l1-updated.png?v=8f19dac15a"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-hud-large-digits-chrome-target.png",
+          "sha256": "71abc3feec85b55249fbc1e6171eb8f0a69a3556af869ead4daa30dbb6ed0a0e",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-hud-large-digits-chrome-target.png?v=71abc3feec"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-hud-large-digits-diff.png",
+          "sha256": "dfdfe58c8b3914024bcf570fdd7fa8a5876f26c2d28ef3a1485eabdc2bcd3a6c",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-hud-large-digits-diff.png?v=dfdfe58c8b"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-hud-large-digits-l1-updated.png",
+          "sha256": "9f8869a14d717e90892d96b73914bbfd11e21afcf7d60bcfffe38217ca489db3",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-hud-large-digits-l1-updated.png?v=9f8869a14d"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-mixed-cn-en-label-chrome-target.png",
+          "sha256": "66c8ac9ab3f8112db59aa527bbc81da912fbe4a8f14031342f208715c5e53a8c",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-mixed-cn-en-label-chrome-target.png?v=66c8ac9ab3"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-mixed-cn-en-label-diff.png",
+          "sha256": "0a3eb71396530e348e382d94f4c86f4c48496daca342e530ba9cf110c264ce31",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-mixed-cn-en-label-diff.png?v=0a3eb71396"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-mixed-cn-en-label-l1-updated.png",
+          "sha256": "ba7ba4bb3101ab0a801c1be5620a4eaae3764e72b3e69541e0e2708875f2d30f",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-mixed-cn-en-label-l1-updated.png?v=ba7ba4bb31"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-negative-shift2px-diff.png",
+          "sha256": "0e460b5b96a5f71751959cd4c283209a7d30eb7c58554cc361182b32266bffdb",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-negative-shift2px-diff.png?v=0e460b5b96"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-timer-l1-step-chrome-target.png",
+          "sha256": "690e56d14ea23d9934f1e45aad8cbb47c48bff70bf43d1ed0df5c7c56052ea6f",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-timer-l1-step-chrome-target.png?v=690e56d14e"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-timer-l1-step-diff.png",
+          "sha256": "89982dadc3514406e890833fad066651a41ba316ef23a4dcd069f5953d7ea955",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-timer-l1-step-diff.png?v=89982dadc3"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/dpr2-timer-l1-step-l1-updated.png",
+          "sha256": "e0a73bbdb41da2ae288baf3ea574b39de9b182768e2ebdb7d1b17a826aa311c5",
+          "raw": "data/raw/experiments/text-pixel-gate/dpr2-timer-l1-step-l1-updated.png?v=e0a73bbdb4"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/TEXT-PIXEL-GATE-REPORT.md",
+          "sha256": "42ebbc412f9302bf91e68b0324fee0900c928152ab4af2071c9cf95827d581d1",
+          "raw": "data/raw/experiments/text-pixel-gate/TEXT-PIXEL-GATE-REPORT.md?v=42ebbc412f"
+        },
+        {
+          "sourceRel": "../audit/reports/text-pixel-gate/text-pixel-gate-results.json",
+          "sha256": "46ea38041eb1469a864e91860afe182f0a62d8fafe89b6d34bb8e8b5829a7eea",
+          "raw": "data/raw/experiments/text-pixel-gate/text-pixel-gate-results.json?v=46ea38041e"
+        }
+      ],
+      "images": {
+        "reports/text-pixel-gate/dpr1-continuous-multichar-chrome-target.png": "data/raw/experiments/text-pixel-gate/dpr1-continuous-multichar-chrome-target.png?v=c456c9d790",
+        "reports/text-pixel-gate/dpr1-continuous-multichar-diff.png": "data/raw/experiments/text-pixel-gate/dpr1-continuous-multichar-diff.png?v=a0ae651df4",
+        "reports/text-pixel-gate/dpr1-continuous-multichar-l1-updated.png": "data/raw/experiments/text-pixel-gate/dpr1-continuous-multichar-l1-updated.png?v=60da23b9e7",
+        "reports/text-pixel-gate/dpr1-hud-large-digits-chrome-target.png": "data/raw/experiments/text-pixel-gate/dpr1-hud-large-digits-chrome-target.png?v=ca0c9290da",
+        "reports/text-pixel-gate/dpr1-hud-large-digits-diff.png": "data/raw/experiments/text-pixel-gate/dpr1-hud-large-digits-diff.png?v=8086a40903",
+        "reports/text-pixel-gate/dpr1-hud-large-digits-l1-updated.png": "data/raw/experiments/text-pixel-gate/dpr1-hud-large-digits-l1-updated.png?v=fa9cc0439b",
+        "reports/text-pixel-gate/dpr1-mixed-cn-en-label-chrome-target.png": "data/raw/experiments/text-pixel-gate/dpr1-mixed-cn-en-label-chrome-target.png?v=c3824d8c21",
+        "reports/text-pixel-gate/dpr1-mixed-cn-en-label-diff.png": "data/raw/experiments/text-pixel-gate/dpr1-mixed-cn-en-label-diff.png?v=d5e0dfdb71",
+        "reports/text-pixel-gate/dpr1-mixed-cn-en-label-l1-updated.png": "data/raw/experiments/text-pixel-gate/dpr1-mixed-cn-en-label-l1-updated.png?v=a9218bf122",
+        "reports/text-pixel-gate/dpr1-negative-shift2px-diff.png": "data/raw/experiments/text-pixel-gate/dpr1-negative-shift2px-diff.png?v=7ee0ca3cde",
+        "reports/text-pixel-gate/dpr1-timer-l1-step-chrome-target.png": "data/raw/experiments/text-pixel-gate/dpr1-timer-l1-step-chrome-target.png?v=fc8c73382d",
+        "reports/text-pixel-gate/dpr1-timer-l1-step-diff.png": "data/raw/experiments/text-pixel-gate/dpr1-timer-l1-step-diff.png?v=60b891439d",
+        "reports/text-pixel-gate/dpr1-timer-l1-step-l1-updated.png": "data/raw/experiments/text-pixel-gate/dpr1-timer-l1-step-l1-updated.png?v=16fab436e1",
+        "reports/text-pixel-gate/dpr2-continuous-multichar-chrome-target.png": "data/raw/experiments/text-pixel-gate/dpr2-continuous-multichar-chrome-target.png?v=93149142a3",
+        "reports/text-pixel-gate/dpr2-continuous-multichar-diff.png": "data/raw/experiments/text-pixel-gate/dpr2-continuous-multichar-diff.png?v=535c89f15d",
+        "reports/text-pixel-gate/dpr2-continuous-multichar-l1-updated.png": "data/raw/experiments/text-pixel-gate/dpr2-continuous-multichar-l1-updated.png?v=8f19dac15a",
+        "reports/text-pixel-gate/dpr2-hud-large-digits-chrome-target.png": "data/raw/experiments/text-pixel-gate/dpr2-hud-large-digits-chrome-target.png?v=71abc3feec",
+        "reports/text-pixel-gate/dpr2-hud-large-digits-diff.png": "data/raw/experiments/text-pixel-gate/dpr2-hud-large-digits-diff.png?v=dfdfe58c8b",
+        "reports/text-pixel-gate/dpr2-hud-large-digits-l1-updated.png": "data/raw/experiments/text-pixel-gate/dpr2-hud-large-digits-l1-updated.png?v=9f8869a14d",
+        "reports/text-pixel-gate/dpr2-mixed-cn-en-label-chrome-target.png": "data/raw/experiments/text-pixel-gate/dpr2-mixed-cn-en-label-chrome-target.png?v=66c8ac9ab3",
+        "reports/text-pixel-gate/dpr2-mixed-cn-en-label-diff.png": "data/raw/experiments/text-pixel-gate/dpr2-mixed-cn-en-label-diff.png?v=0a3eb71396",
+        "reports/text-pixel-gate/dpr2-mixed-cn-en-label-l1-updated.png": "data/raw/experiments/text-pixel-gate/dpr2-mixed-cn-en-label-l1-updated.png?v=ba7ba4bb31",
+        "reports/text-pixel-gate/dpr2-negative-shift2px-diff.png": "data/raw/experiments/text-pixel-gate/dpr2-negative-shift2px-diff.png?v=0e460b5b96",
+        "reports/text-pixel-gate/dpr2-timer-l1-step-chrome-target.png": "data/raw/experiments/text-pixel-gate/dpr2-timer-l1-step-chrome-target.png?v=690e56d14e",
+        "reports/text-pixel-gate/dpr2-timer-l1-step-diff.png": "data/raw/experiments/text-pixel-gate/dpr2-timer-l1-step-diff.png?v=89982dadc3",
+        "reports/text-pixel-gate/dpr2-timer-l1-step-l1-updated.png": "data/raw/experiments/text-pixel-gate/dpr2-timer-l1-step-l1-updated.png?v=e0a73bbdb4"
+      }
+    },
+    {
+      "id": "remote-linux-chromium-verify",
+      "phase": "M1",
+      "name": "远端 Linux Chromium 自有内核与字体跨平台验证",
+      "status": "prototype-measured",
+      "summary": "远端 Linux Chromium 自有内核与字体跨平台验证：overallPass=true，Chromium 140.0.7339.16 / Node v22.14.0；Chromium 页内自有内核 100 次增量 updateDelta 非 OK=0、与 Clean Full 最大误差=0px（bitExact=true）；memory.grow 扩容（1310720→9043968B）后最大误差=0px、扩容后继续增量误差=0px；Linux Node vs Chromium 跨环境 Float32 逐位比较 bitExact=true（4/4 场景，最大误差 0）；FontShaper vs Canvas measureText 整串最大误差 0.000885009765625 px，换行行数一致 5/5，pageerror=0、console.error=0；补充：远端独立 npm test 退出码=1（tests=1227，pass=1147，fail=1，skipped=79；失败项为外部基线路径依赖用例）。",
+      "metrics": {
+        "overallPass": true,
+        "chromiumVersion": "140.0.7339.16",
+        "nodeVersion": "v22.14.0",
+        "kernelBrowserDeltaRounds": 100,
+        "kernelBrowserDeltaNonOkCount": 0,
+        "kernelBrowserDeltaMaxAbsErrorPx": 0,
+        "kernelBrowserDeltaBitExact": true,
+        "kernelNodeDeltaRounds": 100,
+        "kernelNodeDeltaMaxAbsErrorPx": 0,
+        "browserMemoryGrew": true,
+        "browserMemoryBytesBefore": 1310720,
+        "browserMemoryBytesAfterBig": 9043968,
+        "browserMemoryGrowMaxErrorPx": 0,
+        "browserPostGrowDeltaMaxErrorPx": 0,
+        "crossEnvironmentAllBitExact": true,
+        "crossEnvironmentScenarioCount": 4,
+        "crossEnvironmentBitExactCount": 4,
+        "crossEnvironmentMaxAbsError": 0,
+        "crossEnvironmentScenarios": {
+          "delta100After100Deltas": {
+            "comparedValues": 70,
+            "maxAbsError": 0,
+            "bitExact": true
+          },
+          "flex-row-chinese-mixed": {
+            "comparedValues": 60,
+            "maxAbsError": 0,
+            "bitExact": true
+          },
+          "grid-template-three-columns": {
+            "comparedValues": 60,
+            "maxAbsError": 0,
+            "bitExact": true
+          },
+          "multi-line-chinese-wrap": {
+            "comparedValues": 20,
+            "maxAbsError": 0,
+            "bitExact": true
+          }
+        },
+        "fontCount": 3,
+        "fontMaxStringAdvanceErrorPx": 0.000885009765625,
+        "fontMaxCharAdvanceErrorPx": 0.000030517578125,
+        "fontLineCountMatchCount": 5,
+        "fontLineCountTotal": 5,
+        "fonts": [
+          {
+            "key": "dejavu-sans",
+            "faceIndex": 0,
+            "ok": true,
+            "stringAdvanceMaxErrorPx": 0,
+            "charAdvanceMaxErrorPx": 0,
+            "lineCheckMatchCount": 2,
+            "lineCheckTotal": 2,
+            "allLineCountsMatch": true
+          },
+          {
+            "key": "noto-sans-cjk",
+            "faceIndex": 2,
+            "ok": true,
+            "stringAdvanceMaxErrorPx": 0.000885009765625,
+            "charAdvanceMaxErrorPx": 0.000030517578125,
+            "lineCheckMatchCount": 2,
+            "lineCheckTotal": 2,
+            "allLineCountsMatch": true
+          },
+          {
+            "key": "liberation-sans",
+            "faceIndex": 0,
+            "ok": true,
+            "stringAdvanceMaxErrorPx": 0,
+            "charAdvanceMaxErrorPx": 0,
+            "lineCheckMatchCount": 1,
+            "lineCheckTotal": 1,
+            "allLineCountsMatch": true
+          }
+        ],
+        "pageErrorCount": 0,
+        "consoleErrorCount": 0,
+        "npmTestExitCode": 1,
+        "npmTestTests": 1227,
+        "npmTestPass": 1147,
+        "npmTestFail": 1,
+        "npmTestSkipped": 79
+      },
+      "artifacts": [
+        "data/raw/experiments/remote-verify/linux-chromium-results.json?v=d0567a7e4a",
+        "data/raw/experiments/remote-verify/REMOTE-VERIFY-REPORT.md?v=e71b120523"
+      ],
+      "caveats": [
+        "本验证在远端 Linux（腾讯云 Ubuntu 24.04）非独占参考环境执行，验证对象是自有 Rust 布局内核 wasm 与 FontShaper 在 Linux Node / Chromium 中的数值正确性与跨环境确定性，不是正式持锁浏览器帧时序达标窗。",
+        "字体度量对拍中 FontShaper 按 cmap advance + kern 表直读（不含完整 GPOS shaping 与 hinting 管线），与 Chromium measureText 存在模型差异（NotoSansCJK 整串最大约 0.0009px），源报告如实报告误差不强行判 0。",
+        "远端服务器未安装 cargo/rustc，仅测试已提交的 dist/*.wasm 产物；字体二进制仅经内存/临时路由使用，未写入仓库。",
+        "远端公开仓独立 npm test 有 1 个用例失败（r2-regression.test.mjs 强制要求外部 typora 基线 wasm 路径 baseline root required），属外部基线依赖问题，不代表自有内核数值错误（详见源报告 §2）。"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/remote-verify/linux-chromium-results.json",
+          "sha256": "d0567a7e4acbc022805aaf3518a44eb36aaeeee250baa30b175a8874d4031714",
+          "raw": "data/raw/experiments/remote-verify/linux-chromium-results.json?v=d0567a7e4a"
+        },
+        {
+          "sourceRel": "../audit/reports/remote-verify/REMOTE-VERIFY-REPORT.md",
+          "sha256": "e71b120523ec4ee96c3aeae68b5c0062a0aa2ac1c45f10d79b83647b248cbacf",
+          "raw": "data/raw/experiments/remote-verify/REMOTE-VERIFY-REPORT.md?v=e71b120523"
+        }
+      ]
+    },
+    {
+      "id": "ms1-six-gate-summary",
+      "phase": "M1",
+      "name": "MS1 六道闸端到端组装汇总",
+      "status": "prototype-measured",
+      "summary": "MS1 六道闸汇总（executionMode=pure-node-no-browser）：4/6 闸 status=pass（闸1=pass、闸2=pass、闸3=pass、闸4=evidence-collected-with-scope-limits、闸5=open-items-documented、闸6=pass）；闸1 运行时 node: 导入 0 处；闸2 自有内核/字体 crate 测试 pass=33/33；闸3 纯 Node 数据流场景 A–D 通过=true（L2 模式 real-lk2）；闸4 已合入证据汇总：vsChrome paint/blob 通过=true，但 irVsOld delta>4 全 0=false（DPR2 irOriginal delta>4 未过内部增强门）；golden 自测 overallPass=true；typora 基线 divergences 通过 41/93；闸5 留门清单：M34 windowValid=false、已知未达标项 5 项、待正式浏览器窗清单 7 项（含：M34 c8b2f04 干净窗四块切屏基线 windowValid=false；MS1 组装管线冷挂载正式窗与真实浏览器 L1/滚动/innerHTML 帧时序未达标/未测；M47 像素门为纯矢量夹具（无文本节点，ink/inkMass 为 notApplicable），非 MS1 组装场景像素达标证据 等）。",
+      "metrics": {
+        "gateStatuses": {
+          "gate1": "pass",
+          "gate2": "pass",
+          "gate3": "pass",
+          "gate4": "evidence-collected-with-scope-limits",
+          "gate5": "open-items-documented",
+          "gate6": "pass"
+        },
+        "passGateCount": 4,
+        "totalGateCount": 6,
+        "ms1DataFlowScenariosPass": true,
+        "m34WindowValid": false,
+        "m71MergedInCheckout": true,
+        "gate1": {
+          "runtimeSrcScannedFileCount": 84,
+          "runtimeSrcNodeImportCount": 0,
+          "trackedTargetPathCount": 0,
+          "trackedFontBinaryCount": 0
+        },
+        "gate2": {
+          "crateTestsTotal": 33,
+          "crateTestsPass": 33,
+          "crateTestsFail": 0,
+          "allExitZero": true
+        },
+        "gate3": {
+          "l2Mode": "real-lk2",
+          "scenarioA": true,
+          "scenarioB": true,
+          "scenarioC": true,
+          "scenarioD": true
+        },
+        "gate4": {
+          "pixelGatesVsChromePass": true,
+          "pixelGatesIrVsOldDeltaGt4AllZero": false,
+          "pixelGatesIrVsOldMaxDeltaAllLe2": false,
+          "pixelGatesRows": 6,
+          "divergencesChromePass": 93,
+          "divergencesChromeTotal": 93,
+          "divergencesTyporaPass": 41,
+          "divergencesTyporaTotal": 93,
+          "goldenSelftestOverallPass": true,
+          "goldenSelftestNegativeRejected": 15,
+          "goldenSelftestNegativeTotal": 15
+        },
+        "gate5": {
+          "m34WindowValidActual": false,
+          "knownUnmetCount": 5,
+          "pendingBrowserWindowChecklistCount": 7
+        },
+        "gate6": {
+          "unexpectedCount": 0,
+          "totalChangedOrUntrackedEntries": 0
+        }
+      },
+      "artifacts": [
+        "data/raw/experiments/ms1/MS1-AUDIT-REPORT.md?v=e656dbf7af",
+        "data/raw/experiments/ms1/ms1-audit-results.json?v=068f0ab89b"
+      ],
+      "caveats": [
+        "六道闸为工程与数据流组装检查（其中本次执行为纯 Node、未启动浏览器），闸 1/2/3/6 pass 不等于 M1/M2 里程碑硬门达标。",
+        "闸 5 记录了已知未达标项（M34 windowValid=false、MS1 组装管线正式浏览器窗冷挂载/L1/滚动帧时序未测、M47 像素门仅为纯矢量夹具、M33 基线分歧未修复、pixel-gates DPR2 irOriginal.irVsOld 未过内部停稳门）。",
+        "闸 4 状态为 evidence-collected-with-scope-limits：vsChrome paint/blob 虽通过（纯矢量夹具无文本节点，ink/inkMass 为 notApplicable），但 DPR2 irOriginal.irVsOld 未达标（delta>4=24331、maxDelta=215），且尚未完成 MS1 组装管线在正式浏览器窗对真实游戏手牌/HUD 的集成像素与行为对拍。",
+        "闸 3 场景 B 的 L1 单槽均摊耗时为 Node 同步任务内数据流口径（非浏览器正式窗 frameMs / 计时硬门证据）。",
+        "以上证据均来自已合入的离线/合成夹具/远端 Chromium 报告；尚未完成 MS1 组装管线在正式浏览器窗对皇战真实手牌/HUD 的集成像素与行为对拍"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/ms1/MS1-AUDIT-REPORT.md",
+          "sha256": "e656dbf7af3836b7487a2e77ee70014681c85bfff7c170e24d4a5ec28967f57f",
+          "raw": "data/raw/experiments/ms1/MS1-AUDIT-REPORT.md?v=e656dbf7af"
+        },
+        {
+          "sourceRel": "../audit/reports/ms1/ms1-audit-results.json",
+          "sha256": "068f0ab89b40e7c48d1f97cfe8a9457cb18a0d976d54a1867b5648e4b231c0ce",
+          "raw": "data/raw/experiments/ms1/ms1-audit-results.json?v=068f0ab89b"
         }
       ]
     }

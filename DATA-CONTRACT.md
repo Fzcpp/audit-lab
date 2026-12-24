@@ -56,9 +56,9 @@ data/
 | `phases` | array | 阶段概览，固定顺序 `M0a`、`M0b`、`M1`、`M2`、`M3`，详见 §4 |
 | `m0a` | object | M0a 静态组件模板审计数据，详见 §5 |
 | `m0b` | object（可选） | M0b 运行时采样汇总节点，**仅当 `reports/` 下发现任意受支持的额外报告源时出现**，详见 §6.2 |
-| `experiments` | array | 实验记录数组：无任何额外报告源时为 `[]`；有额外报告源时含 `m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype` 及可选报告条目，详见 §6.1 |
+| `experiments` | array | 实验记录数组：无任何额外报告源时为 `[]`；有额外报告源时固定列出统一清单中的条目（`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype`、`text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary`），并按存在性追加可选条目 `divergences-live-results`、`m0b-four-blocks-baseline`，详见 §6.1 |
 
-**向后兼容铁律（字节一致）**：当 audit 根下**不存在**下列任一文件/目录时（`reports/m0b/runtime-clash-royale.json`、`runtime-boxhead.json`、`M0B-RUNTIME-REPORT.md`，`reports/m1/BATCH-PROTOTYPE-REPORT.md`、`batch-prototype.json`，`reports/mountir/` 或 `reports/mountir/mountir-results.json`，`reports/divergences/results.json`，`reports/baseline/c8b2f04-four-blocks.json`），`report.json` 输出与改造前 M0a-only 版本**逐字节完全一致**：不出现 `m0b` 键，`experiments` 为 `[]`，`phases` 不附加 `evidenceStatus` / `evidenceSummary` / `experimentIds`，`status` 保持 `["done","pending","pending","pending","pending"]`。
+**向后兼容铁律（字节一致）**：当 audit 根下**不存在**下列任一文件/目录时（`reports/m0b/runtime-clash-royale.json`、`runtime-boxhead.json`、`M0B-RUNTIME-REPORT.md`，`reports/m1/BATCH-PROTOTYPE-REPORT.md`、`batch-prototype.json`，`reports/mountir/` 或 `reports/mountir/mountir-results.json`，`reports/divergences/results.json`，`reports/baseline/c8b2f04-four-blocks.json`，`reports/text-pixel-gate/text-pixel-gate-results.json` 或 `TEXT-PIXEL-GATE-REPORT.md`，`reports/remote-verify/linux-chromium-results.json` 或 `REMOTE-VERIFY-REPORT.md`，`reports/ms1/ms1-audit-results.json` 或 `MS1-AUDIT-REPORT.md`），`report.json` 输出与改造前 M0a-only 版本**逐字节完全一致**：不出现 `m0b` 键，`experiments` 为 `[]`，`phases` 不附加 `evidenceStatus` / `evidenceSummary` / `experimentIds`，`status` 保持 `["done","pending","pending","pending","pending"]`。
 
 ## 3. `source`（来源块）
 
@@ -99,7 +99,7 @@ data/
 M0a 当前为 `done`（4 游戏 / 47 赋值点 / 45 模板组 / 统一门 `continue-component-ir`）；M0b、M1、M2、M3 的 `status` 默认 `pending`，各附统一门目标摘要。有额外报告接入时：
 
 - **M0b**：关联 `experiments` 中 `phase === "M0b"` 的项。当所有关联项均 `prototype-measured` 时 `evidenceStatus: "measured"`（含 `m0b-four-blocks-baseline` 时其也必须已到位）；部分关联项有实测或附件时为 `"partial"`；无关联证据时不写 `evidenceStatus`。
-- **M1**：关联 `m1-batch-prototype` 与 `m1-mountir-prototype`（及 `phase === "M1"` 的实验）。两者都 `prototype-measured` 时 `evidenceStatus: "measured"`；仅其中之一实测或只有部分附件时为 `"partial"`；全缺时不写 `evidenceStatus`（关联实验项本身仍标 `pending`）。
+- **M1**：关联 `experiments` 中所有 `phase === "M1"` 的实验（统一清单内为 `m1-batch-prototype`、`m1-mountir-prototype`、`text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary`）。当所有关联项均 `prototype-measured`（数据文件到位且对应实验数据判定通过）时 `evidenceStatus: "measured"`；仅部分实测或只有部分附件时为 `"partial"`；全缺时不写 `evidenceStatus`（关联实验项本身仍标 `pending`）。`evidenceStatus: "measured"` 只表示实验源数据文件齐备，**不表示 M1 里程碑硬门通过**，`phases[].status` 保持 `"pending"`。
 
 ## 5. `m0a`（M0a 静态审计数据）
 
@@ -143,13 +143,13 @@ M0a 当前为 `done`（4 游戏 / 47 赋值点 / 45 模板组 / 统一门 `conti
 
 ## 6. 后续扩展（M0b / M1 / 可选报告源）
 
-收集器 `tools/lib/extra-reports.mjs` 只扫描固定白名单路径（不递归扫描整个 `reports/`），且只要其中任一源文件或 `reports/mountir/` 目录存在，就统一产出完整的实验清单（已存在的源提取实测数据，未产出的实验项标 `pending` 并写明「未运行/待实测」）。没有任何白名单源时，输出与 §2 所述 M0a-only 完全一致。
+收集器 `tools/lib/extra-reports.mjs` 只扫描固定白名单路径（不递归扫描整个 `reports/`）。只要其中任一白名单源文件（或 `reports/mountir/` 目录）存在，就产出 `experiments`：统一清单中的 6 项（`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype` 与后增的 `text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary`）恒定列出——已存在的源 JSON 提取实测数据，未产出的标 `status: "pending"` 并在 `summary` 写明「未运行/待实测」；另有 2 项独立可选源（`divergences-live-results`、`m0b-four-blocks-baseline`）沿用「源 JSON 存在才追加、缺失跳过」规则。当前真实完整 `../audit` 下 `experiments` 共 **8 条**。没有任何白名单源时，输出与 §2 所述 M0a-only 完全一致。
 
 ### 6.1 `experiments` 数组项结构
 
 | 字段 | 类型 | 语义 |
 | --- | --- | --- |
-| `id` | string | 稳定唯一标识：`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype`、`divergences-live-results`、`m0b-four-blocks-baseline` |
+| `id` | string | 稳定唯一标识：`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype`、`divergences-live-results`、`m0b-four-blocks-baseline`、`text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary` |
 | `phase` | string（可选） | 对应 `phases[].id`（`"M0b"` / `"M1"`；`divergences-live-results` 跨基线缺陷复现，不绑定单一阶段，不写 `phase`） |
 | `name` | string | 中文实验名 |
 | `status` | string | `"prototype-measured"` \| `"pending"`（沿用任务约定的取值；表示该实验原型/采样数据是否齐备，**不**等同于阶段门禁通过） |
@@ -192,6 +192,21 @@ M0a 当前为 `done`（4 游戏 / 47 赋值点 / 45 模板组 / 统一门 `conti
 5. **`m0b-four-blocks-baseline`**（`phase: "M0b"`）：
    - 仅当 `reports/baseline/c8b2f04-four-blocks.json` 存在且为合法 JSON 时追加（不存在则跳过）。
    - `status: "prototype-measured"`，`metrics` 用通用提取（保留 `windowValid` 等布尔值与数值指标），`raw` 复制到 `data/raw/experiments/baseline/c8b2f04-four-blocks.json`；`caveats` 明确说明其不替代 M0b 其余硬门。
+6. **`text-pixel-l1-gate`**（`phase: "M1"`）：
+   - 源：`reports/text-pixel-gate/text-pixel-gate-results.json` 与 `TEXT-PIXEL-GATE-REPORT.md`；同时把该目录下全部 `.md`/`.json` 文本（LF 规范化）与 `.png`/`.jpg` 图片（原字节）复制到 `data/raw/experiments/text-pixel-gate/<文件名>`，图片同时写入 `images`（键为 `reports/text-pixel-gate/<文件名>`）与 `artifacts`。
+   - `status`：源 JSON 存在且 `summary.allVsChromeTextGatesPassBothDpr === true` 时为 `"prototype-measured"`；源 JSON 缺失或该字段非 `true` 时为 `"pending"`（后者在 `summary` 的「未达标项」中列出未通过的对比项），未找到 JSON 时 `summary` 写明「未运行/待实测」。
+   - `metrics`：`scenarioCount`、`allVsChromeTextGatesPassBothDpr`、`allPureL1ScenariosAdmittedBothDpr`、`negativeControlsAllTeethVerified`、`measureTextZeroInL1BothDpr`、`vsChromeGatePassCount`/`vsChromeGateTotal`（4 场景 × 3 对比 × 2 DPR = 24）、`irVsOldPassCount`/`irVsOldTotal`、全局与 `byDpr.dpr1/dpr2` 的 `ink`/`inkMass`/`paint`/`blob`/`maxBoxDeltaPx` 最大值、`thresholds`、`l1MeasureTextBurst`（600 次 `measureText`/`fillText` 增量、draw calls、`bufferSubData` 等）、`negativeControls`、`pageErrorCount`/`consoleErrorCount`。
+   - `caveats`：如实声明这是受控同源字体与预烘字形图集条件下、在远端 Chromium 140 非本机正式持锁参考窗中验证的**含文字 L1 TextSlot 渲染侧像素子项**，不代表 M1 整体像素硬门（整页 IR 挂载 + 官方游戏 golden）通过；说明 `paint/blob=0` 来自官方 `textRects` 涂白机制；说明 `·`（U+00B7）等非白名单字符会触发 packer `tier=2` / `needsLayout=true` L2 回退。
+7. **`remote-linux-chromium-verify`**（`phase: "M1"`）：
+   - 源：`reports/remote-verify/linux-chromium-results.json` 与 `REMOTE-VERIFY-REPORT.md`（目录下 `.md`/`.json` 原样 LF 规范化复制到 `data/raw/experiments/remote-verify/`；当前无 PNG）。无图片时省略 `images` 键。
+   - `status`：源 JSON 存在且 `overallPass === true`、`kernelBrowserDeltaMaxAbsErrorPx === 0`、`crossEnvironmentAllBitExact === true`、`pageErrorCount === 0` 时为 `"prototype-measured"`；源 JSON 缺失为 `"pending"`（写明「未运行/待实测」），核心指标不满足通过条件时也标 `"pending"` 并在 `caveats` 说明待复核。
+   - `metrics`：`chromiumVersion`、`kernelBrowserDeltaRounds`（100）、`kernelBrowserDeltaMaxAbsErrorPx`（0）、memory.grow 扩容前后字节与 `browserMemoryGrowMaxErrorPx` / `browserPostGrowDeltaMaxErrorPx`、Linux Node vs Chromium `crossEnvironmentAllBitExact` 与各场景 `bitExact`/`maxAbsError`、FontShaper vs Canvas `measureText` 最大整串误差 `fontMaxStringAdvanceErrorPx`、换行行数一致计数 `fontLineCountMatchCount`/`fontLineCountTotal`、`pageErrorCount`/`consoleErrorCount`，并如实保留远端独立 `npmTest` 的 `exitCode`/`pass`/`fail`/`skipped`。
+   - `caveats`：注明远端 Linux 非独占参考环境、`FontShaper`（cmap advance + kern）与完整 shaping 管线的模型差异、未安装 cargo（仅测已提交 dist wasm），以及远端独立 `npm test` 有 1 个外部基线路径依赖用例失败（`baseline root required`）。
+8. **`ms1-six-gate-summary`**（`phase: "M1"`）：
+   - 源：`reports/ms1/ms1-audit-results.json` 与 `MS1-AUDIT-REPORT.md`（复制到 `data/raw/experiments/ms1/`）。
+   - `status`：源 JSON 存在且可提取六闸状态时为 `"prototype-measured"`（表示报告已收集，非六闸全部 pass）；缺失为 `"pending"` 并写明「未运行/待实测」。
+   - `metrics`：`gateStatuses`（`gate1`–`gate6` 各自的源 `status` 原值）、`passGateCount`/`totalGateCount`、`ms1DataFlowScenariosPass`、`m34WindowValid` 及各闸关键指标（`gate1` 运行时 `node:` 导入数、`gate2` crate 测试计数、`gate3` 场景 A–D 布尔与 `l2Mode`、`gate4` `pixelGates`/`divergences`/`goldenSelftest` 关键结论、`gate5` `knownUnmetCount` 与 `pendingBrowserWindowChecklistCount`、`gate6` `unexpectedCount`）。
+   - `caveats`：明确「六道闸为工程与数据流组装检查，闸 1/2/3/6 pass 不等于 M1/M2 里程碑硬门达标；闸 5 记录了已知未达标项」，并列出闸 4 的 `evidence-collected-with-scope-limits`（DPR2 `irOriginal.irVsOld` 未过内部增强门）与纯 Node 计时口径边界。
 
 ### 6.2 顶层 `m0b` 节点（可选）
 
