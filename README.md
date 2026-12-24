@@ -4,7 +4,7 @@ audit 项目的实验 / 数据看板：把 `audit/reports/**` 的静态审计与
 
 看板形态参照 `games/switch-lab`（机制判定实验室）——零依赖 vanilla 静态站点 + Node 刷新 / 构建脚本 + 内容哈希 `?v=` 重写——但 audit-lab **不跑判定、不启动浏览器、不访问网络**，只读 `audit/` 的既有报告；实验执行与浏览器门在 `audit/` 与本机 Chrome 完成。
 
-## 当前数据（M0a + 可选 M0b / M1 多报告源）
+## 当前数据（M0a + M0b / M1 / mountIR / divergences / baseline 多报告源）
 
 - 基础数据源：`../audit/reports/m0a/m0a-results.json`（schema `m0a-static-1`）与 `../audit/reports/m0a/M0A-REPORT.md`；`typoraBaselineCommit` 读自 `../audit/typora-baseline.json`。
 - 4 款游戏：`clash-royale`、`boxhead`、`brick-breaker`、`sheep-sheep`。
@@ -23,9 +23,20 @@ audit 项目的实验 / 数据看板：把 `audit/reports/**` 的静态审计与
 
 - `phases[].status` 的取值集合保持 `done` / `pending` 不变：实验原型或采样报告到位**不等于**统一硬门验收通过，因此 M0b / M1 在硬门全过前 `status` 仍为 `pending`，另外用可选字段 `evidenceStatus`（`"measured"` / `"partial"`）、`evidenceSummary` 与 `experimentIds` 表达证据进度。
 - 每项实验结构为 `{ id, phase?, name, status, summary, metrics, artifacts, caveats, artifactSources, images? }`；完整字段定义见 [`DATA-CONTRACT.md`](DATA-CONTRACT.md) §6。
-- **当前 `tower-base` 内已提交的 `data/report.json`（M38 已合入，merge `9d5137b`）实际内容**：
-  - `phases`：`M0a` `status: "done"`；`M0b` `status: "pending"` + `evidenceStatus: "measured"`（`experimentIds: ["m0b-runtime-sampling"]`）；`M1` `status: "pending"` + `evidenceStatus: "partial"`（`experimentIds: ["m1-batch-prototype", "m1-mountir-prototype"]`）；`M2`、`M3` `status: "pending"`。
-  - `experiments`（3 条）：`m0b-runtime-sampling`（`prototype-measured`，步骤通过 **33/33**、DOM 写调用 **19154** 次 / 实际变更 **2699** 次，注明 L1/L2/L3 为【估算】、未测计时硬门）；`m1-batch-prototype`（`prototype-measured`，draw 6/6、K=200 均摊 0.1060/0.1150ms、`paintDiffRatio` 0.0185%，明确非完整 M1 验收并附 PNG）；`m1-mountir-prototype`（`pending`，缺少 `reports/mountir/mountir-results.json`，未运行/待实测）。顶层 `m0b` 节点含 `source`/`raw`/`games`/`aggregate`/`caveats`。
+- **当前 `tower-base` 内已提交的 `data/report.json` 实际内容**（M38 多报告收集 + 后续依次刷新 M33 差异、M34 基线、M35 mountIR 报告后的真实落盘状态；已只读核对 `data/report.json` 与 `../audit/reports/` 源文件）：
+  - `phases`（硬门状态与证据状态严格分开）：`M0a` `status: "done"`；`M0b` `status: "pending"` + `evidenceStatus: "measured"`（`experimentIds: ["m0b-runtime-sampling", "m0b-four-blocks-baseline"]`）；`M1` `status: "pending"` + `evidenceStatus: "measured"`（`experimentIds: ["m1-batch-prototype", "m1-mountir-prototype"]`）；`M2`、`M3` `status: "pending"`（无 `evidenceStatus`）。`phases[].evidenceSummary` 明确写明「对应已接入实验的实测数据文件已到位；阶段 status 保持 pending，待统一硬门全部验收后再改为 done」。注意 `M1` 的 `evidenceStatus` 已是 `"measured"`（不是早期 M38 快照里的 `"partial"`），指「实验源数据文件已到位」而非硬门通过。
+  - 顶层 **`m0b` 节点**：`status: "prototype-measured"`、`evidenceStatus: "measured"`，含 `summary`、`source`、`raw`、`games`（clash 18/18、boxhead 15/15 PASS）、`aggregate`（DOM 写调用 19154 次 / 实际变更 2699 次等）与 `caveats`。
+  - **`experiments` 共 5 条**（按数组顺序，`data/report.json` 直读核对）：
+
+    | 顺序 | `id` | `phase` | `status` | `name` | 摘要与 caveats 边界 | 画廊图片 `images` 数 |
+    |---|---|---|---|---|---|---|
+    | 1 | `m0b-runtime-sampling` | `M0b` | `prototype-measured` | M0b 运行时 DOM 采样与模板覆盖复核 | clash 与 boxhead JSON 齐备，步骤 **33/33**、DOM 写 19154 / 变更 2699；L1/L2/L3 为【估算】，非计时门 | 0 |
+    | 2 | `m1-batch-prototype` | `M1` | `prototype-measured` | M1 批 A WebGL2 实例合批原型实测 | draw DPR1/2 = 6/6、K=200 均摊 0.1060/0.1150ms（含插桩）、DPR1 `paintDiffRatio` 0.0185%；caveats 明确非完整 M1 门禁验收（含 40/120/45/100 draw 与 frameMs/drawMs 门未验） | **12**（DPR1/2 fixture/prototype/diff base+updated 各 6 张，已随外层 git 入库） |
+    | 3 | `m1-mountir-prototype` | `M1` | `prototype-measured` | M1 mountIR 显式挂载原型实测 | `reports/mountir/mountir-results.json` 已到位（M35 报告合入后由 `refresh` 收入），摘要提示「提取数值/计数指标 4 项、数组计数 1 项；详细口径见原始报告链接」；caveats 明确「mountIR 原型指标摘自源 JSON，完整 M1 门禁是否通过以源报告 verdict 与统一门文档为准」（M35 源报告本身为腾讯云非独占参考窗、非正式 M1 达标窗） | **6**（`dpr1/dpr2-{initial,updated,scroll-end}.png`；`images` 映射指向 `data/raw/experiments/mountir/screenshots/*.png`，入库差异见下方警告框） |
+    | 4 | `divergences-live-results` | （未设 `phase` 字段） | `prototype-measured` | typora 基线偏离动态复现结果 | `reports/divergences/results.json` 已收入（M33）：提取数值/布尔指标 **19 项**；caveat「仅覆盖源文件已执行的复现用例；未执行用例不代表通过」。结论细节（Chrome 原生页内 93/93、typora 页内 confirmed 52 条等）以源 JSON/报告原文为准 | 0 |
+    | 5 | `m0b-four-blocks-baseline` | `M0b` | `prototype-measured` | c8b2f04 干净基线四块切屏与滚动重测 | `reports/baseline/c8b2f04-four-blocks.json` 已收入（M34）：提取数值/布尔指标 **21 项**；summary 与 caveat 明确 **「`windowValid` 与门禁判定以源 JSON 为准」**（源 JSON `windowValid=false`，两次正式窗均无效，读数仅作非正式参考不作 M0b 基线） | 0 |
+
+> **重要已知数据文件差异（外层 `tower-base` 检出特有，如实披露，本文不改 `data/`）**：`m1-mountir-prototype` 的 `images` 与 `artifacts` 引用了 6 张 `data/raw/experiments/mountir/screenshots/*.png`，但外层 `tower-base-20261224` 提交 `72531b1`（`chore(audit-lab): refresh data with M35 mountIR report`）时，**根仓 `.gitignore` 第 17 行的 `screenshots/` 规则**把这 6 张 PNG 忽略了（`git check-ignore -v` 实测命中 `.gitignore:17:screenshots/`），因此外层 git 只跟踪了 `data/raw` 的 23 个文件（含 mountIR 的 `.md` 与 `.json`），漏跟踪这 6 张 PNG（独立公开仓 `Fzcpp/audit-lab` 的 `data/raw` 则跟踪了全部 **29** 个文件、6 张 PNG 齐全）。后果：**在外层 `tower-base` 干净 worktree 直接跑 `cd audit-lab && npm test`（或 `npm run build`）时，`test/dashboard.test.mjs` 的构建校验会报 `report.json 的 raw 指针指向不存在的文件：data/raw/experiments/mountir/screenshots/dpr1-initial.png...`**；页面打开 `#/experiments` 时 `m1-mountir-prototype` 卡片的这 6 张 `<img>` 也会 404（`m1-batch-prototype` 的 12 张图不受影响）。修复方式（需改 `data/` 或根 `.gitignore` scope，不在本文档任务 scope 内，已上报 Tower/Chief）：由 Chief 在外层提交时显式补入这 6 个受跟踪的 `data/raw` PNG（或用 `git add -f` 明确加这 6 个 `data/raw/.../screenshots/*.png` 证据副本，或在 `.gitignore` 为 `audit-lab/data/raw/` 加放行规则后普通提交），使外层 `git ls-files audit-lab/data/raw` 与 `report.json` 的 raw 指针对齐后，`audit-lab` 的 `npm test` 与 `#/experiments` 画廊即恢复完整。
 
 ## 命令
 
@@ -71,9 +82,13 @@ npm test
 - `data/` 与 `tools/` 必须入库；`site/` 是构建产物，不入库。
 - 若当前审计报告在别的分支/worktree 尚未合并进 `../audit`，可先用临时合并目录运行 `node tools/refresh.mjs --audit-root <含 m0b/m1 报告的 audit 根>` 预览效果，不必改动 `../audit`。
 
-## 私有仓状态
+## 开源与总站接入
 
-audit-lab 是 GitHub 私有实验仓 **`Fzcpp/audit-lab`**（private，`main`，M30/M38/M46 及后续镜像同步由 Chief 按双 `.git` 轨推送；worker 不直接 push），但**暂未登记进 `lowpoly-game` 总站**：不写根仓 `.gitmodules`、不创建 `games/audit-lab` gitlink（外层 Tower `tower-base-20261224` 只把 `audit-lab/**` 当 mode `100644` 普通文件跟踪，严禁 `160000` gitlink）、不登记 hub 页面、不 push 根仓 `main`、不触发 Pages CI。`lowpoly.json` 已按 `docs/lowpoly.schema.json` 备好元数据（`id: audit-lab`、`order: 91`、`status: wip`），只有用户以后明确点名发布时才另行评估接入总站。
+`audit-lab` 已公开开源在 **`Fzcpp/audit-lab`**（`public`，默认分支 `main`），许可证为 **PolyForm Noncommercial 1.0.0**（与主仓 `lowpoly-game` 的 `LICENSE` 一致；`package.json` 的 `private: true` 仅用于防止误执行 `npm publish`，不发布公共 npm 包）。
+
+应用户明确点名，`audit-lab` 已接入 **`lowpoly-game` 总站**：在 `Fzcpp/lowpoly-game` 的 `main` 分支上以 `games/audit-lab` git submodule（gitlink）挂载，`.gitmodules` 指向 `https://github.com/Fzcpp/audit-lab.git`。接入元数据见 `lowpoly.json`（`id: audit-lab`、`order: 91`、`status: playable`、`genre: 开发工具`、`build` 免 `npm install` 直接 `npm run build` 输出 `site/`）。总站 CI `Deploy game hub` 构建后部署到 GitHub Pages，访问地址为 `https://fzcpp.github.io/lowpoly-game/`（卡片「Audit 实验看板」，深链 `#/game/audit-lab`，静态入口 `games/audit-lab/index.html`）。
+
+注意：外层本地 Tower 编排分支 `tower-base-20261224` 仍只把 `audit-lab/**` 当普通文件跟踪（不挂 gitlink）；`games/audit-lab` gitlink 只存在于 `Fzcpp/lowpoly-game` 的 `main` 分支。本看板是工具页而非游戏，微信小游戏合集构建（`typora/tools/build-collection.mjs`）不会自动打它（需显式 `--games` 才会包含），不要把它作为游戏分包发布。
 
 ## 目录结构
 
@@ -117,12 +132,12 @@ audit-lab/
 - **hash 深链与前进/后退**：路由由 `location.hash` + `hashchange` 驱动，点击导航、打开模板详情与浏览器前进/后退一致恢复视图；同游戏内切换模板详情保持筛选状态（筛选条件存于内存 `state.filters`，不写入 hash）。
 - **`#exit-btn` 退出契约**：顶栏「返回游戏厅」按钮（`id="exit-btn"`）发送 `window.parent.postMessage({ type: 'lowpoly:exit' }, '*')`，由外层 iframe 宿主关闭游戏页；不直接改 `window.top.location`。
 - **加载失败与重试**：`fetch('data/report.json', { cache: 'no-cache' })` 失败时展示中文错误框与 **`#retry-btn`（「重试读取 data/report.json」）**按钮，点击重新请求；`#/raw` 的内嵌 Markdown 拉取失败也有明确错误提示。
-- **移动端自适应（<760px）**：`app.css` 在 `@media (max-width: 1080px)` 与 **`@media (max-width: 760px)`** 下把布局切为窄屏单栏、缩小内边距并限制 `max-width:100%` 与 `.table-wrap` 内部横滚。M30 评审在腾讯云 Linux Chromium 实测 **22/22 项检查全过**；M46 评审独立实测 **13/13 项全过**（含 `#/m0b` 指标与原始 JSON 预览、`#/experiments` 12 张图片真实加载 `naturalWidth>0` 与画布像素抽检、`#/raw` 计数、375px 与 1280px 共 10 组视图均无横向溢出、缺 `m0b`/`experiments=[]` 空态、XSS 字符串纯文本显示、`#exit-btn` postMessage 与零报错）；纯 Node `npm test` 为 **39/39 绿**。
+- **移动端自适应（<760px）**：`app.css` 在 `@media (max-width: 1080px)` 与 **`@media (max-width: 760px)`** 下把布局切为窄屏单栏、缩小内边距并限制 `max-width:100%` 与 `.table-wrap` 内部横滚。M30 评审在腾讯云 Linux Chromium 实测 **22/22 项检查全过**；M46 评审独立实测 **13/13 项全过**（当时 `data/` 含 3 条实验，M46 评审在 `#/experiments` 测得 12 张图片真实加载 `naturalWidth>0` 与画布像素抽检、`#/raw` 计数、375px 与 1280px 共 10 组视图均无横向溢出、缺 `m0b`/`experiments=[]` 空态、XSS 字符串纯文本显示、`#exit-btn` postMessage 与零报错，M46 时点纯 Node `npm test` 为 **39/39 绿**）。**MS1 刷新实测注记（纯 Node，不启动浏览器）**：后续 `72531b1` 刷新 `data/report.json` 收入 M35 `mountIR` 报告后，实验变为 **5 条**；由于外层根 `.gitignore` 的 `screenshots/` 规则漏掉了新收入的 6 张 mountIR 截图（详见上文数据文件差异说明），在当前外层 `tower-base` worktree 直接运行 `node --test`（`npm test`）会出现 `dashboard.test.mjs` 构建校验失败（报错 `report.json 的 raw 指针指向不存在的文件：...mountir/screenshots/dpr1-initial.png`），补齐那 6 张入库 PNG 后即可恢复全绿。看板 UI 代码本身未变，在独立公开仓 `Fzcpp/audit-lab` 的完整 `data/`（29 个 `data/raw` 文件）下图片指针完整，`npm test` 与 `npm run build` 全绿（总站以 submodule 形式拉取的正是这个独立仓的提交，图片齐全）。
 
 ### 当前 UI 展示范围与硬门口径的边界（防误读）
 
 1. **UI 有实测数据 ≠ 硬门通过**：`#/m0b` 与 `#/experiments` 已把 `m0b`、`experiments` 和 `data/raw/` 里的实测报告渲染成专属视图（M46），但总览路线图阶段卡与硬门徽标仍按 `phases[].status` 保持 `pending`（在统一硬门全过前不改成 `done`）。M0b 的 L1/L2/L3 占比明确标为【估算】，M1 卡片如实展示 `prototype-measured` 与未过像素门（`maxDelta` 尖刺）的 caveats。
-2. **总览页「当前未做 M0b 运行时 MutationObserver / 调用栈实测」提示句口径**：那句位于 M0a 饱和警示卡内（`app.js`），是描述 M0a 静态源码扫描结论本身的证据来源（M0a 扫描当时确实不含运行时采样）；真实运行时采样结果请点左侧 **③ M0b 运行时实测（`#/m0b`）** 或看 [11-EVIDENCE-LEDGER.md](../audit/docs/11-EVIDENCE-LEDGER.md) 证据账本。`m1-mountir-prototype` 等尚未合入上游报告到主检出的实验，在 `data/report.json` 中仍显示 `pending`（待实测），合入并重新 `npm run refresh` 后才会变成实测状态。
+2. **总览页「当前未做 M0b 运行时 MutationObserver / 调用栈实测」提示句口径**：那句位于 M0a 饱和警示卡内（`app.js`），是描述 M0a 静态源码扫描结论本身的证据来源（M0a 扫描当时确实不含运行时采样）；真实运行时采样结果请点左侧 **③ M0b 运行时实测（`#/m0b`）** 或看 [11-EVIDENCE-LEDGER.md](../audit/docs/11-EVIDENCE-LEDGER.md) 证据账本。**当前 `data/report.json` 中 5 条 `experiments` 已全部是 `prototype-measured`**（`m1-mountir-prototype`、`divergences-live-results`、`m0b-four-blocks-baseline` 均已随上游 M35/M33/M34 报告合入与刷新进入 `data/`），不再有 `pending` 实验条目；但注意 `prototype-measured` 只表示「实验/原型报告文件已收集」，**不等于对应里程碑硬门通过**——尤其 `m0b-four-blocks-baseline` 的源报告 `windowValid=false`、`m1-mountir-prototype` 的源报告是非独占参考窗（详见上文 5 条实验表）。另外 `divergences-live-results` 与 `m0b-four-blocks-baseline` 等条目没有 `images` 字段，因此 `#/experiments` 的图片画廊计数主要来自 `m1-batch-prototype`（12 张）与 `m1-mountir-prototype`（6 张映射，外层仓当前缺这 6 个 PNG 文件见上方警告框）；`#/raw` 底部如实显示 `experiments` 真实条目数（当前 5 条）与从 `images` 统计到的图片数，而非 M46 初合入时 3 条实验时期的旧计数。
 3. **路径安全**：所有图片和 raw 链接必须经 `safeLabAssetHref` 校验（只允许 `data/raw/` 下无 `..`、无反斜杠、无盘符的相对路径加可选 `?v=` 哈希），防止路径穿越或外部资源注入。M0b/M1 在统一硬门验收前一律不得宣称「M1 达标」。
 
 ## 本地构建与 HTTP 预览 SOP（禁止 `file://` 双击）

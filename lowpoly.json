@@ -1,20 +1,25 @@
 {
-  "$schema": "../docs/lowpoly.schema.json",
+  "$schema": "../../docs/lowpoly.schema.json",
   "id": "audit-lab",
   "title": "Audit 实验看板",
   "subtitle": "组件 IR · 模板覆盖 · 门禁与实测",
-  "description": "audit 项目的实验看板：汇总 M0a 组件模板静态审计与后续 M0b/M1/M2/M3 阶段数据，给出各游戏的源码模板覆盖、统一门判定与实测证据。数据由 audit-lab 采集器从 audit/reports 刷新生成；当前为私有实验仓，暂未登记进总站。",
+  "description": "audit 渲染引擎的实验与数据看板：汇总 M0a 组件模板静态审计、M0b 运行时采样、基线分歧与 M1 批渲染/mountIR 原型实测报告。引擎已开源（Fzcpp/audit，PolyForm Noncommercial 1.0.0），统一硬门按里程碑持续验收。",
   "tags": [
     "实验",
     "看板",
     "审计"
   ],
-  "status": "wip",
+  "status": "playable",
   "entry": "index.html",
   "cover": "cover.svg",
   "accent": "#35e0ff",
   "order": 91,
   "players": "1 人",
   "genre": "开发工具",
-  "repo": "https://github.com/Fzcpp/audit-lab"
+  "repo": "https://github.com/Fzcpp/audit-lab",
+  "build": {
+    "install": null,
+    "build": "npm run build",
+    "output": "site"
+  }
 }

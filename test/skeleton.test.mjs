@@ -125,7 +125,7 @@ test("文档与已生成数据齐全，docs 覆盖关键约定", () => {
   }
 
   const readme = read("README.md");
-  for (const keyword of ["npm run refresh", "npm run build", "npm test", "M0a", "M0b", "switch-lab", "私有", "gitmodules", "audit/reports"]) {
+  for (const keyword of ["npm run refresh", "npm run build", "npm test", "M0a", "M0b", "switch-lab", "公开", "gitmodules", "audit/reports"]) {
     assert.ok(readme.includes(keyword), "README.md 应说明：" + keyword);
   }
 
