@@ -593,7 +593,7 @@ test("text-pixel-gate / remote-verify / ms1 报告存在时提取真实指标、
   }
 });
 
-test("已提交 data/report.json：实验清单为新 8 条且 M0b/M1 阶段 status 保持 pending、raw 指针全部存在", () => {
+test("已提交 data/report.json：实验清单为原 8 条 + 新增 5 条可选源共 13 条且 M0b/M1 阶段 status 保持 pending、raw 指针全部存在", () => {
   const committed = JSON.parse(readFileSync(path.join(pkgRoot, "data", "report.json"), "utf8"));
   assert.deepEqual(committed.experiments.map((e) => e.id), [
     "m0b-runtime-sampling",
@@ -603,7 +603,12 @@ test("已提交 data/report.json：实验清单为新 8 条且 M0b/M1 阶段 sta
     "m0b-four-blocks-baseline",
     "text-pixel-l1-gate",
     "remote-linux-chromium-verify",
-    "ms1-six-gate-summary"
+    "ms1-six-gate-summary",
+    "dom-p0-bridge-diff",
+    "gl-counter-gate-verify",
+    "lk2-prebake-sections",
+    "state-patches-bake",
+    "font-bake-metrics"
   ]);
   for (const exp of committed.experiments) {
     assert.equal(exp.status, "prototype-measured", exp.id + " 在已提交报告中应已实测");
@@ -616,6 +621,9 @@ test("已提交 data/report.json：实验清单为新 8 条且 M0b/M1 阶段 sta
   const m1 = committed.phases.find((p) => p.id === "M1");
   assert.equal(m0b.status, "pending");
   assert.equal(m1.status, "pending");
+  assert.equal(m0b.evidenceStatus, "measured");
+  assert.equal(m1.evidenceStatus, "measured");
+  assert.deepEqual(m0b.experimentIds, ["m0b-runtime-sampling", "m0b-four-blocks-baseline"]);
   assert.deepEqual(m1.experimentIds, [
     "m1-batch-prototype",
     "m1-mountir-prototype",

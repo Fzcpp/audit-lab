@@ -26,13 +26,18 @@ export const HELP_TEXT = [
   "  reports/text-pixel-gate/text-pixel-gate-results.json、TEXT-PIXEL-GATE-REPORT.md 及目录内 PNG",
   "  reports/remote-verify/linux-chromium-results.json、REMOTE-VERIFY-REPORT.md",
   "  reports/ms1/ms1-audit-results.json、MS1-AUDIT-REPORT.md",
+  "  reports/dom-p0/dom-p0-results.json、DOM-P0-DIFF-REPORT.md（可选独立源，源 JSON 存在才追加）",
+  "  reports/gl-gate/gl-gate-verify.json、GL-GATE-VERIFY-REPORT.md（可选独立源）",
+  "  reports/lk2-prebake/lk2-prebake-results.json、LK2-PREBAKE-REPORT.md、manifest.json（不含 bin/*.air1）",
+  "  reports/state-patches/state-patches-results.json、STATE-PATCHES-REPORT.md（不含 air1/ 二进制）",
+  "  reports/font-bake/font-bake-results.json、FONT-BAKE-REPORT.md、font-bake-manifest.json（不含 *.fbm1）",
   "",
   "产物：",
   "  data/report.json               规范化看板数据（schemaVersion = audit-lab-1）",
   "  data/raw/m0a-results.json      源审计结果原样副本",
   "  data/raw/M0A-REPORT.md         源审计报告原样副本",
   "  data/raw/m0b/...               M0b 源报告原样副本（存在时）",
-  "  data/raw/experiments/...       M1 / mountIR / divergences / baseline / text-pixel-gate / remote-verify / ms1 原始文件与图片（存在时）"
+  "  data/raw/experiments/...       各额外实验源原始文件与图片（存在时；新增 5 条源只复制指定 JSON/MD，不含二进制）"
 ].join("\n");
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);

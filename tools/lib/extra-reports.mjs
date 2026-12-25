@@ -22,6 +22,26 @@ export const REMOTE_VERIFY_JSON_REL = "reports/remote-verify/linux-chromium-resu
 export const REMOTE_VERIFY_MD_REL = "reports/remote-verify/REMOTE-VERIFY-REPORT.md";
 export const MS1_AUDIT_JSON_REL = "reports/ms1/ms1-audit-results.json";
 export const MS1_AUDIT_MD_REL = "reports/ms1/MS1-AUDIT-REPORT.md";
+export const DOM_P0_JSON_REL = "reports/dom-p0/dom-p0-results.json";
+export const DOM_P0_MD_REL = "reports/dom-p0/DOM-P0-DIFF-REPORT.md";
+export const GL_GATE_JSON_REL = "reports/gl-gate/gl-gate-verify.json";
+export const GL_GATE_MD_REL = "reports/gl-gate/GL-GATE-VERIFY-REPORT.md";
+export const LK2_PREBAKE_JSON_REL = "reports/lk2-prebake/lk2-prebake-results.json";
+export const LK2_PREBAKE_MD_REL = "reports/lk2-prebake/LK2-PREBAKE-REPORT.md";
+export const LK2_PREBAKE_MANIFEST_REL = "reports/lk2-prebake/manifest.json";
+export const STATE_PATCHES_JSON_REL = "reports/state-patches/state-patches-results.json";
+export const STATE_PATCHES_MD_REL = "reports/state-patches/STATE-PATCHES-REPORT.md";
+export const FONT_BAKE_JSON_REL = "reports/font-bake/font-bake-results.json";
+export const FONT_BAKE_MD_REL = "reports/font-bake/FONT-BAKE-REPORT.md";
+export const FONT_BAKE_MANIFEST_REL = "reports/font-bake/font-bake-manifest.json";
+
+export const APPEND_ONLY_JSON_RELS = [
+  DOM_P0_JSON_REL,
+  GL_GATE_JSON_REL,
+  LK2_PREBAKE_JSON_REL,
+  STATE_PATCHES_JSON_REL,
+  FONT_BAKE_JSON_REL
+];
 
 const M0B_GAMES = [
   { id: "clash-royale", rel: "reports/m0b/runtime-clash-royale.json", rawKey: "clashRoyale" },
@@ -1197,6 +1217,690 @@ function collectOptionalReportExperiment({ auditRoot, rawFiles, sanitize, id, ph
   });
 }
 
+function summarizeDomP0Bridge(data, sanitize) {
+  const stats = isObject(data.stats) ? data.stats : {};
+  const selfCheck = isObject(data.selfCheck) ? data.selfCheck : {};
+  const boundary = isObject(data.coverageBoundary) ? data.coverageBoundary : {};
+  const totalCases = pickNumber(stats.totalCases, Array.isArray(data.caseResults) ? data.caseResults.length : undefined);
+
+  const armsRaw = isObject(stats.arms) ? stats.arms : {};
+  const arms = {};
+  const byCategory = {};
+  for (const armKey of ["pure-js-bridge-core", "bridge-over-dom-adapter"]) {
+    const a = isObject(armsRaw[armKey]) ? armsRaw[armKey] : {};
+    const catRaw = isObject(a.byCategory) ? a.byCategory : {};
+    const cats = {};
+    for (const ck of Object.keys(catRaw).sort()) {
+      cats[ck] = pickNumericFields(catRaw[ck], ["total", "pass", "fail"]);
+    }
+    arms[armKey] = {
+      ...pickNumericFields(a, ["pass", "fail", "passRate", "passPercent", "mismatchCount"]),
+      byCategory: cats
+    };
+    for (const [ck, cv] of Object.entries(cats)) {
+      if (!byCategory[ck]) byCategory[ck] = { total: cv.total ?? null };
+      byCategory[ck][armKey + "Pass"] = cv.pass ?? null;
+    }
+  }
+
+  const coverageGroups = Array.isArray(stats.coverageGroups)
+    ? stats.coverageGroups.filter(isObject).map((g) => ({
+      key: pickString(g.key) || null,
+      label: pickString(g.label) ? sanitize(g.label, 140) : null,
+      count: pickNumber(g.count)
+    }))
+    : [];
+
+  const mismatchList = Array.isArray(data.mismatchList) ? data.mismatchList : [];
+  const mismatchByCategory = {};
+  const mismatchByArm = {};
+  for (const m of mismatchList) {
+    if (!isObject(m)) continue;
+    const cat = pickString(m.category) || "unknown";
+    const arm = pickString(m.armMode) || "unknown";
+    mismatchByCategory[cat] = (mismatchByCategory[cat] || 0) + 1;
+    mismatchByArm[arm] = (mismatchByArm[arm] || 0) + 1;
+  }
+
+  const findings = Array.isArray(data.findings) ? data.findings : [];
+  const findingsBySeverity = {};
+  for (const f of findings) {
+    if (!isObject(f)) continue;
+    const sev = pickString(f.severity) || "unknown";
+    findingsBySeverity[sev] = (findingsBySeverity[sev] || 0) + 1;
+  }
+
+  let compareMoTrueCount = 0;
+  let compareMoFalseCount = 0;
+  for (const c of Array.isArray(data.caseResults) ? data.caseResults : []) {
+    if (!isObject(c)) continue;
+    if (c.compareMo === true) compareMoTrueCount += 1;
+    else if (c.compareMo === false) compareMoFalseCount += 1;
+  }
+
+  const selfCheckMetrics = pickBooleanFields(selfCheck, [
+    "chromeNativeDeterministic", "pureJsCoreDeterministic",
+    "bridgeOverDomAdapterDeterministic", "negativeControlsAllDetected", "gatesPassed"
+  ]);
+  Object.assign(selfCheckMetrics, pickNumericFields(selfCheck, [
+    "chromeNativeRunsCompared", "negativeControlsTotal", "negativeControlsDetected"
+  ]));
+
+  const metrics = {
+    mission: pickString(data.mission) ? sanitize(data.mission, 40) : null,
+    schemaVersion: data.schemaVersion ?? null,
+    oracle: pickString(data.oracle) ? sanitize(data.oracle, 160) : null,
+    totalCases,
+    coverageGroupCount: coverageGroups.length,
+    coverageGroups,
+    compareMoTrueCount,
+    compareMoFalseCount,
+    pureJsPass: arms["pure-js-bridge-core"].pass ?? null,
+    pureJsFail: arms["pure-js-bridge-core"].fail ?? null,
+    pureJsPassRate: arms["pure-js-bridge-core"].passRate ?? null,
+    pureJsPassPercent: pickNumber(stats.bridgeCoreP0PassRate, arms["pure-js-bridge-core"].passPercent),
+    domAdapterPass: arms["bridge-over-dom-adapter"].pass ?? null,
+    domAdapterFail: arms["bridge-over-dom-adapter"].fail ?? null,
+    domAdapterPassRate: arms["bridge-over-dom-adapter"].passRate ?? null,
+    domAdapterPassPercent: pickNumber(stats.bridgeOverDomP0PassRate, arms["bridge-over-dom-adapter"].passPercent),
+    arms,
+    byCategory,
+    selfCheck: selfCheckMetrics,
+    selfCheckGatesPassed: pickBoolean(selfCheck.gatesPassed),
+    mismatchTotal: mismatchList.length,
+    mismatchByCategory,
+    mismatchByArm,
+    findingCount: findings.length,
+    findingsBySeverity,
+    findings: findings.filter(isObject).map((f) => ({
+      id: pickString(f.id) ? sanitize(f.id, 60) : null,
+      severity: pickString(f.severity) ? sanitize(f.severity, 80) : null,
+      title: pickString(f.title) ? sanitize(f.title, 180) : null,
+      mismatchCount: pickNumber(f.mismatchCount),
+      affectedCaseCount: Array.isArray(f.affectedCaseIds) ? f.affectedCaseIds.length : null
+    })),
+    formalTimingWindow: pickBoolean(boundary.formalTimingWindow)
+  };
+
+  const summary = [
+    "DOM 桥 P0 差分基线轮（" + (metrics.mission || "M102") + "，Oracle=腾讯云原生 Chromium 140 真实 DOM，非 typora shim）：共 " + String(totalCases ?? "—") + " 个独立用例（" + coverageGroups.length + " 个覆盖组）",
+    "pure-js-bridge-core 通过 " + String(metrics.pureJsPass ?? "—") + "/" + String(totalCases ?? "—") + "（" + String(metrics.pureJsPassPercent ?? "—") + "%），bridge-over-dom-adapter 通过 " + String(metrics.domAdapterPass ?? "—") + "/" + String(totalCases ?? "—") + "（" + String(metrics.domAdapterPassPercent ?? "—") + "%）——两臂均未 100% 通过",
+    "mismatch 记录共 " + mismatchList.length + " 条（按臂：" + Object.entries(mismatchByArm).map(([k, v]) => k + "=" + v).join("、") + "），归为 " + findings.length + " 个根因/分组条目",
+    "自检 gatesPassed=" + String(metrics.selfCheckGatesPassed) + "：Chrome 原生两臂重跑确定性=" + String(selfCheckMetrics.chromeNativeDeterministic) + "、纯 JS 确定性=" + String(selfCheckMetrics.pureJsCoreDeterministic) + "、DOM 适配臂确定性=" + String(selfCheckMetrics.bridgeOverDomAdapterDeterministic) + "、负对照检出 " + String(selfCheckMetrics.negativeControlsDetected ?? "—") + "/" + String(selfCheckMetrics.negativeControlsTotal ?? "—"),
+    "这是 M102 基线轮报告；后续 M106/M107 修复在途，落盘数字为基线实测，不代表当前工作树最新通过率"
+  ].join("；") + "。";
+
+  const caveats = [
+    "这是 M102 基线轮报告；后续 M106/M107 修复在途，落盘数字为基线实测。卡片展示的是源 JSON 落盘时的通过率与 mismatch 清单，不能用后续代码修复去推断或覆盖这些数字。",
+    "本报告为非正式计时窗的正确性差分测量（formalTimingWindow=" + String(metrics.formalTimingWindow) + "），不测量帧预算/延迟，不作为 M1/M2 性能达标或 windowValid=true 基线证据；Oracle 为原生 Chrome DOM，不以 typora shim 当真值。",
+    "MO 比对口径：innerHTML / activation / coalesce 类用例 compareMo=false（不比对中间态 MO 批次条数，DOM 终态/属性/dataset/事件仍严格比对）；同值短路跳过 MO 记录等差异仍计入 mismatch。",
+    "bridge-over-dom-adapter 臂底层存储为原生 DOM 适配器，只能证明桥守卫/事件/innerHTML 拦截在原生存储上未破坏语义，不证明自研 HTML 解析器或序列化器独立等价。",
+    "coalesce 覆盖边界：" + sanitize(boundary.coalesceHarnessOrchestrationDisclosure || boundary.compareMoPolicy || "同帧合并队列与屏障时机由 harness 宿主适配层编排", 380)
+  ];
+  if (isNonEmptyString(boundary.formalTimingStatement)) caveats.push(sanitize(boundary.formalTimingStatement, 260));
+
+  return { status: "prototype-measured", summary, metrics, caveats };
+}
+
+function summarizeGlCounterGateVerify(data, sanitize) {
+  const scenarios = isObject(data.scenarios) ? data.scenarios : {};
+  const sa = isObject(scenarios.A_counterCorrectnessAndUnwrap) ? scenarios.A_counterCorrectnessAndUnwrap : {};
+  const sb = isObject(scenarios.B_losslessPixelBoxVertexSelfCheck) ? scenarios.B_losslessPixelBoxVertexSelfCheck : {};
+  const sc = isObject(scenarios.C_wrapperOverheadCoarseNonFormal) ? scenarios.C_wrapperOverheadCoarseNonFormal : {};
+  const sd = isObject(scenarios.D_evaluatorNegativeAndPositiveTests) ? scenarios.D_evaluatorNegativeAndPositiveTests : {};
+
+  const aAssertions = isObject(sa.assertions) ? sa.assertions : {};
+  const aAssertionKeys = Object.keys(aAssertions);
+  const aAssertionPass = aAssertionKeys.filter((k) => aAssertions[k] === true).length;
+
+  const sbPixel = isObject(sb.pixelmatch) ? sb.pixelmatch : {};
+  const sbBoxes = isObject(sb.boxes) ? sb.boxes : {};
+  const sbVertices = isObject(sb.vertices) ? sb.vertices : {};
+  const sbScene = isObject(sb.sceneRender) ? sb.sceneRender : {};
+  const sbPageErr = isObject(sb.pageErrors) ? sb.pageErrors : {};
+
+  const dNode = isObject(sd.nodeSide) ? sd.nodeSide : {};
+  const dBrowser = isObject(sd.browserSide) ? sd.browserSide : {};
+  const dNodeNeg = Array.isArray(dNode.negativeCases) ? dNode.negativeCases : [];
+  const dNodePos = Array.isArray(dNode.positiveControls) ? dNode.positiveControls : [];
+  const dBrowserNeg = Array.isArray(dBrowser.negativeCases) ? dBrowser.negativeCases : [];
+
+  const mock = isObject(data.localMockSummary) ? data.localMockSummary : {};
+  const mockSectionsRaw = isObject(mock.sections) ? mock.sections : {};
+  const mockSections = {};
+  let mockSectionPassCount = 0;
+  for (const key of Object.keys(mockSectionsRaw).sort()) {
+    const entry = mockSectionsRaw[key];
+    const p = isObject(entry) ? pickBoolean(entry.pass) : null;
+    mockSections[key] = p;
+    if (p === true) mockSectionPassCount += 1;
+  }
+
+  const unitTests = isObject(data.unitTests) ? data.unitTests : {};
+  const env = isObject(data.environment) ? data.environment : {};
+  const formalM1Flag = pickBoolean(data.formalM1GlGateRunOnRealGames);
+  const pass = pickBoolean(data.pass);
+
+  const metrics = {
+    pass,
+    windowValid: pickBoolean(data.windowValid),
+    chromeLockHeld: pickBoolean(data.chromeLockHeld),
+    remoteBrowserFlockHeld: pickBoolean(data.remoteBrowserFlockHeld),
+    remoteBrowserLockHeldDuringRun: pickBoolean(data.remoteBrowserLockHeldDuringRun),
+    formalWindow: pickBoolean(data.formalWindow),
+    formalM1GlGateRunOnRealGames: formalM1Flag,
+    reportRevision: pickString(data.reportRevision),
+    browserVersion: pickString(env.browserVersion),
+    gpuBackend: pickString(env.gpuBackend) ? sanitize(env.gpuBackend, 120) : null,
+    scenarioPassSummary: {
+      scenarioAPass: pickBoolean(sa.pass),
+      scenarioBPass: pickBoolean(sb.pass),
+      scenarioDPass: pickBoolean(sd.pass),
+      localMockPass: pickBoolean(mock.pass),
+      unitTestsPassCount: pickNumber(unitTests.pass),
+      unitTestsTotal: pickNumber(unitTests.tests),
+      unitTestsFail: pickNumber(unitTests.fail),
+      unitTestsSkipped: pickNumber(unitTests.skipped),
+      unitTestsExitCode: pickNumber(unitTests.exitCode)
+    },
+    localMockSummary: {
+      mode: pickString(mock.mode),
+      executionMode: pickString(mock.executionMode),
+      pass: pickBoolean(mock.pass),
+      windowValid: pickBoolean(mock.windowValid),
+      browserStarted: pickBoolean(mock.browserStarted),
+      sectionCount: Object.keys(mockSections).length,
+      sectionPassCount: mockSectionPassCount,
+      sections: mockSections
+    },
+    scenarios: {
+      A: {
+        pass: pickBoolean(sa.pass),
+        r1EdgePass: pickBoolean(sa.r1EdgePass),
+        assertionCount: aAssertionKeys.length,
+        assertionPassCount: aAssertionPass,
+        wrapSelfCheckPass: isObject(sa.wrapSelfCheck) ? pickBoolean(sa.wrapSelfCheck.pass) : null,
+        glErrorAfterA: pickNumber(sa.glErrorAfterA),
+        stateSeqGlErrorAfterUniforms: pickNumber(sa.stateSeqGlErrorAfterUniforms)
+      },
+      B: {
+        pass: pickBoolean(sb.pass),
+        windowValid: pickBoolean(sb.windowValid),
+        formalWindow: pickBoolean(sb.formalWindow),
+        ...pickNumericFields(sbPixel, ["changedPixelsThreshold0_1", "deltaGt4Pixels", "maxDelta", "diffAnyPixels", "totalPixels"]),
+        deltaGt4Pass: pickBoolean(sbPixel.deltaGt4Pass),
+        maxDeltaPass: pickBoolean(sbPixel.maxDeltaPass),
+        boxesPass: pickBoolean(sbBoxes.pass),
+        maxBoxDelta: pickNumber(sbBoxes.maxBoxDelta),
+        verticesExactEqual: pickBoolean(sbVertices.exactEqual),
+        sceneHashEqual: pickBoolean(sbScene.hashEqual),
+        pageErrorsOffCount: Array.isArray(sbPageErr.off) ? sbPageErr.off.length : null,
+        pageErrorsOnCount: Array.isArray(sbPageErr.on) ? sbPageErr.on.length : null
+      },
+      C: {
+        windowValid: pickBoolean(sc.windowValid),
+        formalWindow: pickBoolean(sc.formalWindow),
+        isReferenceOnlyNotHardGatePass: pickBoolean(sc.isReferenceOnlyNotHardGatePass),
+        ...pickNumericFields(sc, ["offMedianOfFrameMediansMs", "onMedianOfFrameMediansMs", "medianDeltaMsPerFrame", "medianDeltaPct", "pairedMedianDeltaMsPerFrame"]),
+        meetsReferenceTargetInThisNonFormalWindow: isObject(sc.referenceTargetCheck) ? pickBoolean(sc.referenceTargetCheck.meetsReferenceTargetInThisNonFormalWindow) : null
+      },
+      D: {
+        pass: pickBoolean(sd.pass),
+        nodeNegativeTotal: dNodeNeg.length,
+        nodeNegativeRejectedCount: dNodeNeg.filter((x) => isObject(x) && x.rejected === true).length,
+        nodePositiveTotal: dNodePos.length,
+        nodePositivePassCount: dNodePos.filter((x) => isObject(x) && x.pass === true).length,
+        browserNegativeTotal: dBrowserNeg.length,
+        browserNegativeRejectedCount: dBrowserNeg.filter((x) => isObject(x) && x.rejected === true).length,
+        browserAllNegativesRejected: pickBoolean(dBrowser.allNegativesRejected),
+        browserPositiveControlPass: pickBoolean(dBrowser.positiveControlPass)
+      }
+    },
+    unitTests: {
+      ran: pickBoolean(unitTests.ran),
+      exitCode: pickNumber(unitTests.exitCode),
+      tests: pickNumber(unitTests.tests),
+      pass: pickNumber(unitTests.pass),
+      fail: pickNumber(unitTests.fail),
+      skipped: pickNumber(unitTests.skipped),
+      browserStarted: pickBoolean(unitTests.browserStarted)
+    }
+  };
+
+  const summary = [
+    "M101 GL 计数包装器与裁决器自检（reportRevision=" + (metrics.reportRevision || "—") + "）：工程自检 pass=" + String(pass) + "，但 windowValid=" + String(metrics.windowValid) + "、formalWindow=" + String(metrics.formalWindow) + "、chromeLockHeld=" + String(metrics.chromeLockHeld),
+    "真游戏正式 M1 GL 四档硬门实跑 formalM1GlGateRunOnRealGames=" + String(formalM1Flag) + "（false 表示尚未在真游戏正式窗跑四档硬门）",
+    "本地纯 Node --local-mock：pass=" + String(metrics.localMockSummary.pass) + "（8 类分区中 pass 计数 " + mockSectionPassCount + "/" + Object.keys(mockSections).length + "，未启浏览器 browserStarted=" + String(metrics.localMockSummary.browserStarted) + "）",
+    "远端真实 Chromium 场景：A 计数/unwrap pass=" + String(metrics.scenarios.A.pass) + "、B 无损像素/盒/顶点 pass=" + String(metrics.scenarios.B.pass) + "（maxDelta=" + String(metrics.scenarios.B.maxDelta) + "）、D 裁决器正负例 pass=" + String(metrics.scenarios.D.pass) + "（Node 负例拒绝 " + metrics.scenarios.D.nodeNegativeRejectedCount + "/" + metrics.scenarios.D.nodeNegativeTotal + "、浏览器负例拒绝 " + metrics.scenarios.D.browserNegativeRejectedCount + "/" + metrics.scenarios.D.browserNegativeTotal + "）；C 非正式窗包装开销参考 medianDelta=" + String(metrics.scenarios.C.medianDeltaMsPerFrame) + "ms/帧（仅参考不作硬门）",
+    "本地单测记录：pass=" + String(metrics.unitTests.pass) + "/" + String(metrics.unitTests.tests) + "、fail=" + String(metrics.unitTests.fail) + "、skipped=" + String(metrics.unitTests.skipped) + "（skip 为未设远端开关的 ssh 集成与落盘自引用用例）"
+  ].join("；") + "。";
+
+  const caveats = [
+    "本报告验证 GL 计数包装器与裁决器自检；formalM1GlGateRunOnRealGames 为 " + String(formalM1Flag) + "，不代表真游戏 M1 GL 四档硬门已通过",
+    "计时窗口标志 windowValid=" + String(metrics.windowValid) + "、formalWindow=" + String(metrics.formalWindow) + "、chromeLockHeld=" + String(metrics.chromeLockHeld) + "（仅持远端共享串行锁 remoteBrowserFlockHeld=" + String(metrics.remoteBrowserFlockHeld) + "，非本机 .team/chrome.lock 正式独占计时窗）；GPU 后端为 " + (metrics.gpuBackend || "—") + "（SwiftShader 软件光栅参考环境）。",
+    "M1 GL 四档正式阈值锁死为 battleNoBackdrop ≤40、battleTwoLiveBackdrop ≤120、deckScrollPrebaked ≤45、deckScrollLive ≤100（mean 与 median 同时达标且窗口标志全真才签发四档证书）；本报告场景 C 仅为包装器自身开销粗测参考。",
+    "包装器提供 beginUiPass/endUiPass 显式作用域接口，真游戏接入仍需 IR 渲染器各 pass 与旧管线边界正确调用，并用 Three renderer.info.render.calls 交叉抽检。"
+  ];
+  if (isNonEmptyString(env.windowPolicy)) caveats.push(sanitize(env.windowPolicy, 280));
+
+  return { status: pass === true ? "prototype-measured" : "pending", summary, metrics, caveats };
+}
+
+function summarizeLk2PrebakeSections(data, sanitize, manifestData) {
+  const totals = pickNumericFields(isObject(data.totals) ? data.totals : {}, [
+    "gameCount", "templateCount", "nodeCount", "varint5SlotCount", "componentSlotCount", "lk2TemplatesBlobBytes", "air1PackageCount"
+  ]);
+  const contract = isObject(data.sectionsContract) ? data.sectionsContract : {};
+  const sections = {};
+  for (const key of ["SEC_LK2_TEMPLATES", "SEC_LK2_FRAME_DIR", "SEC_LK2_VARINT5_SLOTS"]) {
+    const s = isObject(contract[key]) ? contract[key] : {};
+    sections[key] = { sectionType: pickString(s.sectionType), elementStride: pickNumber(s.elementStride) };
+  }
+
+  const ext = isObject(data.externalRoots) ? data.externalRoots : {};
+  const hashes = isObject(data.hashes) ? data.hashes : {};
+  const games = Array.isArray(data.games) ? data.games : [];
+  const air1PackagesRaw = Array.isArray(data.air1Packages) ? data.air1Packages : [];
+  const air1Packages = air1PackagesRaw.filter(isObject).map((p) => ({
+    gameId: pickString(p.gameId) || null,
+    scope: pickString(p.scope) || null,
+    fileName: pickString(p.fileName) ? sanitize(p.fileName, 80) : null,
+    ...pickNumericFields(p, ["byteLength", "componentSlotCount", "placeholderNodeFlagCount", "lk2FrameCount", "expectedFrameCount", "lk2SlotRowCount", "templatesBlobByteLength"]),
+    nodeFlagsPlaceholderClear: pickBoolean(p.nodeFlagsPlaceholderClear),
+    perTemplateSlotOwnershipConsistent: pickBoolean(p.perTemplateSlotOwnershipConsistent),
+    hasLk2BlobFlag: pickBoolean(p.hasLk2BlobFlag),
+    hasAllLk2Sections: pickBoolean(p.hasAllLk2Sections),
+    strideOk: pickBoolean(p.strideOk),
+    exactFrameCount: pickBoolean(p.exactFrameCount),
+    m27LoaderValidatePass: pickBoolean(p.m27LoaderValidatePass),
+    baseAir1VerifyCompiledPackagePass: pickBoolean(p.baseAir1VerifyCompiledPackagePass),
+    pass: pickBoolean(p.pass)
+  }));
+
+  const wv = isObject(data.wasmVerification) ? data.wasmVerification : {};
+  const localW = isObject(wv.localNodeWasm) ? wv.localNodeWasm : {};
+  const pickFrameCheck = (obj) => isObject(obj) ? {
+    ...pickNumericFields(obj, ["totalFrames", "passCount", "failCount", "maxDeltaOverall"]),
+    pass: pickBoolean(obj.pass)
+  } : null;
+  const perGameLocal = Array.isArray(localW.perGameAir1)
+    ? localW.perGameAir1.filter(isObject).map((g) => ({
+      gameId: pickString(g.gameId) || null,
+      ...pickNumericFields(g, ["totalFrames", "passCount", "failCount", "maxDeltaOverall"]),
+      pass: pickBoolean(g.pass)
+    }))
+    : [];
+
+  const remoteW = isObject(wv.remoteLinuxNodeWasm) ? wv.remoteLinuxNodeWasm : {};
+  const remoteResult = isObject(remoteW.result) ? remoteW.result : {};
+  const remotePkgs = Array.isArray(remoteResult.packages) ? remoteResult.packages.filter(isObject).map((p) => {
+    const d = isObject(p.direct) ? p.direct : {};
+    const a = isObject(p.air1) ? p.air1 : {};
+    return {
+      packageId: pickString(p.packageId) || null,
+      pass: pickBoolean(p.pass),
+      directPass: pickBoolean(d.pass),
+      directPassCount: pickNumber(d.passCount),
+      directTotalFrames: pickNumber(d.totalFrames),
+      directMaxDelta: pickNumber(d.maxDeltaOverall),
+      air1Pass: pickBoolean(a.pass),
+      air1PassCount: pickNumber(a.passCount),
+      air1TotalFrames: pickNumber(a.totalFrames),
+      air1MaxDelta: pickNumber(a.maxDeltaOverall)
+    };
+  }) : [];
+
+  const inst = isObject(data.lk2InstanceVerification) ? data.lk2InstanceVerification : {};
+  const instPool = (obj) => isObject(obj) ? {
+    poolTreeKey: pickString(obj.poolTreeKey),
+    pass: pickBoolean(obj.pass),
+    baselineNodeBoxesPreserved: pickBoolean(obj.baselineNodeBoxesPreserved),
+    finalHighWater: pickNumber(obj.finalHighWater),
+    externalParentLinksCorrect: isObject(obj.mountUnderExternalParent) ? pickBoolean(obj.mountUnderExternalParent.parentLinksCorrect) : null
+  } : null;
+
+  const testRun = isObject(data.testRunSummary) ? data.testRunSummary : {};
+  const t1 = isObject(testRun.tests1) ? testRun.tests1 : {};
+  const t2 = isObject(testRun.tests2) ? testRun.tests2 : {};
+
+  const localDirect = pickFrameCheck(localW.directFrames);
+  const localCombined = pickFrameCheck(localW.combinedAir1);
+  const pass = pickBoolean(data.pass);
+
+  const metrics = {
+    pass,
+    bakerVersion: pickString(data.bakerVersion),
+    browserLaunchedAtAll: pickBoolean(data.browserLaunchedAtAll),
+    browserLaunchedOnWindows: pickBoolean(data.browserLaunchedOnWindows),
+    totals,
+    missingM0aTemplateCount: Array.isArray(data.missingM0aTemplates) ? data.missingM0aTemplates.length : null,
+    sections,
+    containerFlagHasLk2Blob: pickString(contract.containerFlagHasLk2Blob),
+    frameKind: pickString(contract.frameKind) ? sanitize(contract.frameKind, 120) : null,
+    warmFlagUsed: pickBoolean(contract.warmFlagUsed),
+    hashes: {
+      schemaHashHex: pickString(hashes.schemaHashHex),
+      engineHashHex: pickString(hashes.engineHashHex),
+      fontProfileHashHex: pickString(hashes.fontProfileHashHex)
+    },
+    externalRoots: {
+      wasmRelativePath: pickString(ext.wasmRelativePath),
+      wasmByteLength: pickNumber(ext.wasmByteLength),
+      wasmSha256: pickString(ext.wasmSha256),
+      m0aReportRelativePath: pickString(ext.m0aReportRelativePath),
+      m0aReportSchemaVersion: pickString(ext.m0aReportSchemaVersion)
+    },
+    allM0aTopTemplatesBakedCount: games.filter((g) => isObject(g) && g.allM0aTopTemplatesBaked === true).length,
+    gameEntryCount: games.length,
+    air1PackageTotal: air1Packages.length,
+    air1PackagePassCount: air1Packages.filter((p) => p.pass === true).length,
+    air1Packages,
+    wasmVerification: {
+      localNodeWasmPass: pickBoolean(localW.pass),
+      localDirectFrames: localDirect,
+      localCombinedAir1: localCombined,
+      localPerGameAir1: perGameLocal,
+      remoteLinuxNodeOk: pickBoolean(remoteW.ok),
+      remoteLinuxNodeVersion: pickString(remoteResult.nodeVersion),
+      remoteCleanedRemote: pickBoolean(remoteW.cleanedRemote),
+      remotePackages: remotePkgs
+    },
+    lk2InstanceVerification: {
+      pass: pickBoolean(inst.pass),
+      defaultPool: instPool(inst.defaultPoolSlotIrL2Zero),
+      secondPool: instPool(inst.secondPoolSlotIrL2Three)
+    },
+    testRunSummary: {
+      bakerTests: pickNumber(t1.tests),
+      bakerPass: pickNumber(t1.pass),
+      bakerFail: pickNumber(t1.fail),
+      bakerSkipped: pickNumber(t1.skipped),
+      fullAuditTests: pickNumber(t2.tests),
+      fullAuditPass: pickNumber(t2.pass),
+      fullAuditFail: pickNumber(t2.fail),
+      fullAuditSkipped: pickNumber(t2.skipped)
+    },
+    manifestCollected: isObject(manifestData),
+    manifestPass: isObject(manifestData) ? pickBoolean(manifestData.pass) : null
+  };
+
+  const summary = [
+    "LK2 离线模板预烘焙（M51）：pass=" + String(pass) + "，4 款游戏共 " + String(totals.templateCount ?? "—") + " 个 M0a 模板（missingM0aTemplates=" + String(metrics.missingM0aTemplateCount) + "），骨架节点 " + String(totals.nodeCount ?? "—") + "、varint5 槽 " + String(totals.varint5SlotCount ?? "—") + "、基础包组件槽 " + String(totals.componentSlotCount ?? "—") + "，LK2 帧拼接字节 " + String(totals.lk2TemplatesBlobBytes ?? "—"),
+    "AIR1 包 " + air1Packages.length + " 个（含合并包，单包 pass 计数 " + metrics.air1PackagePassCount + "/" + air1Packages.length + "），写入 0x0011/0x0012/0x0013 三段并置 HAS_LK2_BLOB(0x02)，M27 validatePackage 与 stride/槽归属自检见 metrics.air1Packages",
+    "真实 layout_kernel.wasm 对拍（预烘焙 vs 运行时 sendFull，容差 ≤0.01px）：本机 Node 直接帧 " + (localDirect ? localDirect.passCount + "/" + localDirect.totalFrames : "—") + "、合并包读回 " + (localCombined ? localCombined.passCount + "/" + localCombined.totalFrames : "—") + "（maxΔ=" + (localDirect ? String(localDirect.maxDeltaOverall) : "—") + "px）；远端 Linux Node wasm ok=" + String(metrics.wasmVerification.remoteLinuxNodeOk),
+    "有状态 Lk2Session 固定池实例化验证 pass=" + String(metrics.lk2InstanceVerification.pass) + "；测试 baker=" + String(metrics.testRunSummary.bakerPass) + "/" + String(metrics.testRunSummary.bakerTests) + "、audit npm test=" + String(metrics.testRunSummary.fullAuditPass) + "/" + String(metrics.testRunSummary.fullAuditTests)
+  ].join("；") + "。";
+
+  const caveats = [
+    "外部根依赖只读基线：验证依赖外部只读 typora 仓库的 layout_kernel/dist/layout_kernel.wasm（源记录 bytes=" + String(metrics.externalRoots.wasmByteLength) + "，sha256=" + String(metrics.externalRoots.wasmSha256) + "）与只读游戏源码（AUDIT_GAMES_ROOT）、M0a 报告；看板仅展示源报告落盘结果，不在看板内重跑 wasm。",
+    "本验证全程为纯 Node + WebAssembly（browserLaunchedAtAll=" + String(metrics.browserLaunchedAtAll) + "），不测量浏览器帧预算或 M1 浏览器硬门；预烘焙盒差为 0 也是因为两臂传入完全相同的离线 TextBundle 文本度量。",
+    "二进制未内嵌看板：共 " + String(totals.air1PackageCount ?? air1Packages.length) + " 个 .air1 产物仅记录字节数与 sha256/校验结论，看板 data/raw 只收录 JSON 与 Markdown 文本，不复制 bin/ 下 .air1 二进制。",
+    "compileAir1Package / verifyCompiledPackage 的 EMIT_SECTION_ORDER 与 src/ir-loader 的 SECTION_LAYOUTS 尚未原生登记 0x0011–0x0013（loader 按未知段宽容忽略，不校验 LK2 stride）；本报告产物为基础包编译后再合并三段，运行期解码使用 baker 自带 decodeLk2Sections / mountPrebakedTemplateOnLk2Session。",
+    "烘焙内容仅为各 templateSourceId 的 default 静态初始拓扑变体；动态 variantKey / 运行时 class 拓扑差异需 statePatch 或显式变体表覆盖。离线 tree_key 固定 7 字节占位 'ir:l2:_'，不等长自定义池 key 会被拒绝。基础包 SEC_SLOTS 的 fieldByteOffsetInInstanceBlock 为类型视图顺序占位偏移，尚未接 field-mapper 实例字段映射。"
+  ];
+
+  return { status: pass === true ? "prototype-measured" : "pending", summary, metrics, caveats };
+}
+
+function summarizeStatePatchesBake(data, sanitize) {
+  const totals = pickNumericFields(isObject(data.totals) ? data.totals : {}, [
+    "fixtureCount", "totalCombinations", "totalRandomSequences", "totalSequenceApplications",
+    "totalReverseCheckedStates", "totalReverseComparedFields", "overallChromeReversePassRate", "hotPathOracleComparedPairs"
+  ]);
+  const inv = isObject(data.invariants) ? data.invariants : {};
+  const patchLayout = isObject(inv.patchEntryLayout) ? inv.patchEntryLayout : {};
+  const dirtyBits = isObject(inv.dirtyClassBits) ? inv.dirtyClassBits : {};
+
+  const skippedRaw = Array.isArray(data.skippedPropertiesSummary) ? data.skippedPropertiesSummary : [];
+  const skippedPropertiesSummary = skippedRaw.filter(isObject).map((s) => ({
+    property: pickString(s.property) ? sanitize(s.property, 60) : null,
+    variesAcrossStates: pickBoolean(s.variesAcrossStates),
+    fixtureCount: pickNumber(s.fixtureCount),
+    varyingFixtureCount: pickNumber(s.varyingFixtureCount),
+    reason: pickString(s.reason) ? sanitize(s.reason, 220) : null
+  }));
+
+  const fixturesRaw = Array.isArray(data.fixtures) ? data.fixtures : [];
+  const fixtures = fixturesRaw.filter(isObject).map((f) => {
+    const idem = isObject(f.idempotency) ? f.idempotency : {};
+    const rev = isObject(f.chromeComputedReverseCheck) ? f.chromeComputedReverseCheck : {};
+    const hot = isObject(f.hotPathVsM14Oracle) ? f.hotPathVsM14Oracle : {};
+    const air1 = isObject(f.air1) ? f.air1 : {};
+    return {
+      id: pickString(f.id),
+      game: pickString(f.game),
+      combinationCount: pickNumber(f.combinationCount),
+      mutableFieldCount: pickNumber(f.mutableFieldCount),
+      staticExcludedCount: pickNumber(f.staticExcludedCount),
+      idempotency: {
+        randomSequences: pickNumber(idem.randomSequences),
+        sequenceApplications: pickNumber(idem.sequenceApplications),
+        mismatches: pickNumber(idem.mismatches),
+        passRate: pickNumber(idem.passRate)
+      },
+      chromeComputedReverseCheck: {
+        totalStates: pickNumber(rev.totalStates),
+        passedStates: pickNumber(rev.passedStates),
+        totalComparedFields: pickNumber(rev.totalComparedFields),
+        passRate: pickNumber(rev.passRate),
+        allThreePathsByteIdentical: pickBoolean(rev.allThreePathsByteIdentical)
+      },
+      hotPathVsM14Oracle: {
+        comparedPairs: pickNumber(hot.comparedPairs),
+        blocksByteIdentical: pickBoolean(hot.blocksByteIdentical),
+        dirtyCoverageIdentical: pickBoolean(hot.dirtyCoverageIdentical)
+      },
+      air1: {
+        byteLength: pickNumber(air1.byteLength),
+        statePatchCount: pickNumber(air1.statePatchCount),
+        opsElementCount: pickNumber(air1.opsElementCount),
+        dirStride: pickNumber(air1.dirStride),
+        opsStride: pickNumber(air1.opsStride),
+        verifyCompiledPackageValid: pickBoolean(air1.verifyCompiledPackageValid)
+      }
+    };
+  });
+
+  const idempotencyMismatchesTotal = fixtures.reduce((sum, f) => sum + (f.idempotency.mismatches ?? 0), 0);
+  const allIdempotencyPass = fixtures.length > 0 && fixtures.every((f) => f.idempotency.passRate === 1);
+  const allChromeReversePass = fixtures.length > 0 && fixtures.every((f) => f.chromeComputedReverseCheck.passRate === 1);
+  const allHotPathOracleMatch = fixtures.length > 0 && fixtures.every((f) => f.hotPathVsM14Oracle.blocksByteIdentical === true && f.hotPathVsM14Oracle.dirtyCoverageIdentical === true);
+  const allAir1VerifyPass = fixtures.length > 0 && fixtures.every((f) => f.air1.verifyCompiledPackageValid === true);
+  const allPass = allIdempotencyPass && allChromeReversePass && allHotPathOracleMatch && allAir1VerifyPass;
+
+  const metrics = {
+    schema: pickString(data.schema),
+    totals,
+    invariants: {
+      idempotentMutableFullCoverage: pickBoolean(inv.idempotentMutableFullCoverage),
+      missingFieldFallback: pickString(inv.missingFieldFallback) ? sanitize(inv.missingFieldFallback, 160) : null,
+      patchStrideBytes: pickNumber(patchLayout.strideBytes),
+      dirtyClassBits: {
+        LAYOUT: pickString(dirtyBits.LAYOUT),
+        GEOM: pickString(dirtyBits.GEOM),
+        FIELD: pickString(dirtyBits.FIELD)
+      }
+    },
+    fixtureCount: fixtures.length,
+    skippedPropertyCount: skippedPropertiesSummary.length,
+    skippedVaryingPropertyCount: skippedPropertiesSummary.filter((s) => s.variesAcrossStates === true).length,
+    skippedPropertiesSummary,
+    idempotencyMismatchesTotal,
+    allIdempotencyPass,
+    allChromeReversePass,
+    allHotPathOracleMatch,
+    allAir1VerifyPass,
+    totalAir1Bytes: fixtures.reduce((sum, f) => sum + (f.air1.byteLength ?? 0), 0),
+    fixtures
+  };
+
+  const summary = [
+    "statePatch 离线字段差分与幂等覆盖烘焙（M50）：" + fixtures.length + " 个真实游戏 CSS 夹具、状态组合 " + String(totals.totalCombinations ?? "—") + " 个；覆盖全部可变字段终值（含缺失字段回填基准默认值），非链式差分",
+    "不变量自检：幂等随机序列 " + String(totals.totalRandomSequences ?? "—") + " 条 / 应用 " + String(totals.totalSequenceApplications ?? "—") + " 次，失配总数=" + idempotencyMismatchesTotal + "（allIdempotencyPass=" + String(allIdempotencyPass) + "）；Chrome getComputedStyle 反向自检 " + String(totals.totalReverseCheckedStates ?? "—") + " 状态 / " + String(totals.totalReverseComparedFields ?? "—") + " 字段，通过率=" + String(totals.overallChromeReversePassRate ?? "—") + "；M14 applySlotOps 对拍 " + String(totals.hotPathOracleComparedPairs ?? "—") + " 对（blocksByteIdentical 全过=" + String(allHotPathOracleMatch) + "）",
+    "AIR1 状态补丁：全部 verifyCompiledPackageValid=" + String(allAir1VerifyPass) + "，16B entry stride（dirStride/opsStride=16），5 个夹具 AIR1 合计 " + metrics.totalAir1Bytes + " B（二进制未内嵌看板）",
+    "skippedPropertiesSummary 共 " + skippedPropertiesSummary.length + " 类未支持/跳过属性（其中随状态变化的 " + metrics.skippedVaryingPropertyCount + " 类：多层渐变 background-image、box-shadow、filter 参数纹理等），如实列出原因"
+  ].join("；") + "。";
+
+  const varyingNames = skippedPropertiesSummary.filter((s) => s.variesAcrossStates === true).map((s) => s.property).filter(Boolean).join("、");
+  const caveats = [
+    "100% 自检通过严格限定于已映射且列入 mutableFieldNames 的实例字段集合（及显式子 TextSlot 颜色槽），不外推为全部 CSS 属性或全渲染管线像素等价；随状态变化但仍跳过的属性（" + (varyingNames || "见 skippedPropertiesSummary") + "）需参数纹理行或独立阴影子实例等后续机制。",
+    "过渡动画在采集中注入 transition:none!important / animation:none!important 取停稳终值；CSS transition 中点语义属槽位过渡状态机（transitionSpecId），不在本 baker 瞬时目标字段覆盖范围。",
+    "field-mapper（M48）未合入本报告生成时分支基线，字段布局使用 tools/state-baker/field-plan.mjs 内置纯 JS 转换表。",
+    "浏览器采集在腾讯云 audit-tencent 远端 Chromium 140 经 audit-with-browser-lock 串行锁执行（正确性自检，非 M1/M2 帧时序达标窗）；data/raw 仅收录 state-patches-results.json 与 Markdown 报告，不复制 air1/ 下二进制或额外 computed 中间 JSON。"
+  ];
+
+  return { status: allPass ? "prototype-measured" : "pending", summary, metrics, caveats };
+}
+
+function summarizeFontBakeMetrics(data, sanitize, manifestData) {
+  const summaryRaw = isObject(data.summary) ? data.summary : {};
+  const totalsRaw = isObject(data.totals) ? data.totals : {};
+  const recordsRaw = Array.isArray(data.records) ? data.records : [];
+  const records = recordsRaw.filter(isObject).map((r) => {
+    const w = isObject(r.widthError) ? r.widthError : {};
+    const tw = isObject(r.targetWidthError) ? r.targetWidthError : {};
+    const naive = isObject(r.naiveAdvanceOnlyError) ? r.naiveAdvanceOnlyError : {};
+    const stress = isObject(r.stressWidthError5000) ? r.stressWidthError5000 : {};
+    const checks = isObject(r.checks) ? r.checks : {};
+    return {
+      id: pickString(r.id),
+      fontKeyId: pickNumber(r.fontKeyId),
+      advanceCount: pickNumber(r.advanceCount),
+      excludedCodePointCount: pickNumber(r.excludedCodePointCount),
+      candidateCodePointCount: pickNumber(r.candidateCodePointCount),
+      widthError: {
+        count: pickNumber(w.count),
+        p95: pickNumber(w.p95),
+        max: pickNumber(w.max),
+        thresholdPx: pickNumber(w.thresholdPx),
+        pass: pickBoolean(w.pass)
+      },
+      targetWidthMaxPx: pickNumber(tw.max),
+      targetWidthCount: pickNumber(tw.count),
+      naiveAdvanceOnlyMaxPx: pickNumber(naive.max),
+      stress5000: {
+        count: pickNumber(stress.count),
+        p95: pickNumber(stress.p95),
+        max: pickNumber(stress.max)
+      },
+      checks: {
+        generationPass: pickBoolean(checks.generationPass),
+        widthPass: pickBoolean(checks.widthPass),
+        binaryDeterministic: pickBoolean(checks.binaryDeterministic),
+        referenceProbeChangeAltersHash: pickBoolean(checks.referenceProbeChangeAltersHash),
+        pass: pickBoolean(checks.pass)
+      }
+    };
+  });
+
+  const maxStressValues = records.map((r) => r.stress5000.max).filter(isFiniteNumber);
+  const advanceCounts = records.map((r) => r.advanceCount).filter(isFiniteNumber);
+  const exclCounts = records.map((r) => r.excludedCodePointCount).filter(isFiniteNumber);
+  const allChecksPass = records.length > 0 && records.every((r) => r.checks.pass === true);
+
+  let manifest = { present: false };
+  if (isObject(manifestData)) {
+    const charset = isObject(manifestData.charset) ? manifestData.charset : {};
+    const sampling = isObject(manifestData.sampling) ? manifestData.sampling : {};
+    const rev = isObject(manifestData.metricsRevContract) ? manifestData.metricsRevContract : {};
+    const files = Array.isArray(manifestData.files) ? manifestData.files : [];
+    manifest = {
+      present: true,
+      formatMagic: isObject(manifestData.format) ? pickString(manifestData.format.magic) : null,
+      manifestFileCount: files.length,
+      charsetCandidateCodePointCount: pickNumber(charset.candidateCodePointCount),
+      charsetSelectedCodePointCount: pickNumber(charset.codePointCount),
+      samplingRandomSampleCount: pickNumber(sampling.randomSampleCount),
+      maxWidthErrorThresholdPx: pickNumber(sampling.maxWidthErrorThresholdPx),
+      metricsRevInitial: pickNumber(rev.metricsRevInitial)
+    };
+  }
+
+  const metrics = {
+    schema: pickString(data.schema),
+    summary: {
+      allWidthPass: pickBoolean(summaryRaw.allWidthPass),
+      allGenerationPass: pickBoolean(summaryRaw.allGenerationPass),
+      maxErrorAcrossAllRecordsPx: pickNumber(summaryRaw.maxErrorAcrossAllRecordsPx),
+      maxP95AcrossAllRecordsPx: pickNumber(summaryRaw.maxP95AcrossAllRecordsPx)
+    },
+    totals: {
+      ...pickNumericFields(totalsRaw, ["fileCount", "totalBytes", "totalKB"]),
+      ...pickBooleanFields(totalsRaw, ["allWidthPass", "allGenerationPass", "overallPass"])
+    },
+    recordCount: records.length,
+    recordPassCount: records.filter((r) => r.checks.pass === true).length,
+    widthPassRecordCount: records.filter((r) => r.checks.widthPass === true).length,
+    generationPassRecordCount: records.filter((r) => r.checks.generationPass === true).length,
+    allChecksPass,
+    maxStress5000MaxPx: maxStressValues.length > 0 ? Math.max(...maxStressValues) : null,
+    minAdvanceCount: advanceCounts.length > 0 ? Math.min(...advanceCounts) : null,
+    maxExcludedCodePointCount: exclCounts.length > 0 ? Math.max(...exclCounts) : null,
+    manifest,
+    records
+  };
+
+  const summary = [
+    "离线字体 advance / kern 预烘与 metricsRev 自检：overallPass=" + String(metrics.totals.overallPass) + "（allWidthPass=" + String(metrics.summary.allWidthPass) + "、allGenerationPass=" + String(metrics.summary.allGenerationPass) + "）",
+    "records 共 " + records.length + " 条烘焙记录（对应 .fbm1 文件 " + String(metrics.totals.fileCount ?? "—") + " 个），记录级 checks.pass 通过 " + metrics.recordPassCount + "/" + records.length + "；入选字符 200 条随机串最大误差 maxErrorAcrossAllRecordsPx=" + String(metrics.summary.maxErrorAcrossAllRecordsPx) + " px（硬门 ≤0.5px）、最大 p95=" + String(metrics.summary.maxP95AcrossAllRecordsPx) + " px",
+    "对比 5000 条独立压力串：最大 max=" + String(metrics.maxStress5000MaxPx) + " px（非硬门附加项，含稀有通用标点上下文回退切换）；单字体入选码位 " + String(metrics.minAdvanceCount ?? "—") + " 起、剔除上下文不稳定码位最多 " + String(metrics.maxExcludedCodePointCount ?? "—") + " 个",
+    ".fbm1 产物总体积 " + String(metrics.totals.totalBytes ?? "—") + " B（" + String(metrics.totals.totalKB ?? "—") + " KB，二进制未内嵌看板，仅收 JSON/MD/manifest 文本）"
+  ].join("；") + "。";
+
+  const caveats = [
+    "二进制未内嵌看板：15 个左右（以 totals.fileCount 实读为准，本报告为 " + String(metrics.totals.fileCount ?? "—") + " 个）.fbm1 预烘字体度量文件未复制进 data/raw，看板只链接 font-bake-results.json、font-bake-manifest.json 与 FONT-BAKE-REPORT.md。",
+    "证据性质：宽度误差、代次自检、字符集与体积为远端 Chromium 140（腾讯云 audit-tencent 串行锁内、DPR=1）【实测】；但 M1 启动 ~2ms 抽样校验在目标真机 / Windows 上的命中率仍属【未证实待验】，本报告不替代 M1 真机启动硬门。",
+    "上下文稳定性边界：Common-script 通用标点（如 … U+2026）等在 Canvas 中步进宽度随相邻字符 script 变化，烘焙器将偏离 advance+kern 超过 0.001px 的不稳定码位剔除出预烘表；未收录 codePoint 在 AdvanceCache 中默认显式 miss（返回 undefined）交由上层 measureText/字级缓存回退，未收录 kern pair 回退 0。",
+    "letterSpacing 边界：advance0 与 kern 均在 letterSpacing=\"0px\" 下测得；非零 letterSpacing 下 Chrome Canvas 的 OpenType tracking 会削弱拉丁 kern，需精确亚像素时建议走字级缓存按需测量。默认使用无损 f32 存储（可选 1/256px i16 量化本批未启用）。"
+  ];
+
+  const pass = metrics.totals.overallPass === true && metrics.summary.allWidthPass === true && metrics.summary.allGenerationPass === true && allChecksPass;
+  return { status: pass ? "prototype-measured" : "pending", summary, metrics, caveats };
+}
+
+function collectExplicitExperimentFiles(auditRoot, mainJsonSource, extraJsonRels, mdRels, rawSubdir, rawFiles) {
+  const sources = [];
+  const addSource = (src) => {
+    const baseName = src.relLabel.split("/").pop();
+    const rawRel = rawSubdir + "/" + baseName;
+    rawFiles.set(rawRel, src.bytes);
+    sources.push(sourceRecord(src, rawRel));
+  };
+  addSource(mainJsonSource);
+  for (const rel of extraJsonRels) {
+    const src = readJsonSource(auditRoot, rel);
+    if (src) addSource(src);
+  }
+  for (const rel of mdRels) {
+    const src = readTextSource(auditRoot, rel);
+    if (src) addSource(src);
+  }
+  sources.sort((a, b) => a.sourceRel.localeCompare(b.sourceRel));
+  return sources;
+}
+
+function appendSourcePresentExperiment({ auditRoot, rawFiles, sanitize, id, name, jsonRel, extraJsonRels = [], mdRels = [], rawSubdir, summarize }) {
+  const jsonSource = readJsonSource(auditRoot, jsonRel);
+  if (!jsonSource) return;
+  const sources = collectExplicitExperimentFiles(auditRoot, jsonSource, extraJsonRels, mdRels, rawSubdir, rawFiles);
+  const manifestSource = extraJsonRels.length > 0 ? readJsonSource(auditRoot, extraJsonRels[0]) : null;
+  const extracted = summarize(jsonSource.data, sanitize, manifestSource ? manifestSource.data : null);
+  const caveats = extracted.caveats.slice();
+  for (const mdRel of mdRels) {
+    if (!readTextSource(auditRoot, mdRel)) caveats.push("缺少人类可读汇总报告 " + mdRel + "（已按源 JSON 提取指标）");
+  }
+  sources.sort((a, b) => a.sourceRel.localeCompare(b.sourceRel));
+  return makeExperiment({
+    id,
+    name,
+    status: extracted.status,
+    summary: extracted.summary,
+    metrics: extracted.metrics,
+    sources,
+    caveats
+  });
+}
+
 function makeExperiment({ id, phase, name, status, summary, metrics, sources, caveats, images }) {
   const item = { id };
   if (phase) item.phase = phase;
@@ -1225,6 +1929,7 @@ export function hasExtraReports(auditRoot) {
     REMOTE_VERIFY_MD_REL,
     MS1_AUDIT_JSON_REL,
     MS1_AUDIT_MD_REL,
+    ...APPEND_ONLY_JSON_RELS,
     "reports/mountir"
   ];
   return probes.some((rel) => existsSync(path.join(auditRoot, ...rel.split("/"))));
@@ -1258,7 +1963,8 @@ export function collectExtraReports(auditRoot) {
     || existsSync(path.join(auditRoot, ...REMOTE_VERIFY_MD_REL.split("/")));
   const ms1AuditProbe = existsSync(path.join(auditRoot, ...MS1_AUDIT_JSON_REL.split("/")))
     || existsSync(path.join(auditRoot, ...MS1_AUDIT_MD_REL.split("/")));
-  const anyExtraPresent = m0bGroupPresent || m1BatchProbe || mountirProbe || divergencesProbe || fourBlocksProbe || textPixelGateProbe || remoteVerifyProbe || ms1AuditProbe;
+  const appendOnlyProbe = APPEND_ONLY_JSON_RELS.some((rel) => existsSync(path.join(auditRoot, ...rel.split("/"))));
+  const anyExtraPresent = m0bGroupPresent || m1BatchProbe || mountirProbe || divergencesProbe || fourBlocksProbe || textPixelGateProbe || remoteVerifyProbe || ms1AuditProbe || appendOnlyProbe;
 
   if (!anyExtraPresent) {
     return { present: false, m0b: null, experiments: [], phaseUpdates: {}, rawFiles, sanitize };
@@ -1555,6 +2261,74 @@ export function collectExtraReports(auditRoot) {
     pendingSummary: "MS1 六道闸汇总未运行/待实测",
     summarize: summarizeMs1Audit
   }));
+
+  // ⑤ 新增 5 条独立可选源：源 JSON 存在才追加、缺失跳过；均不写 phase，不扰动 M0b / M1 的 experimentIds 与 evidenceStatus
+  const domP0Exp = appendSourcePresentExperiment({
+    auditRoot,
+    rawFiles,
+    sanitize,
+    id: "dom-p0-bridge-diff",
+    name: "DOM 桥 P0 差分对拍（M102 基线轮）",
+    jsonRel: DOM_P0_JSON_REL,
+    mdRels: [DOM_P0_MD_REL],
+    rawSubdir: "experiments/dom-p0",
+    summarize: summarizeDomP0Bridge
+  });
+  if (domP0Exp) experiments.push(domP0Exp);
+
+  const glGateExp = appendSourcePresentExperiment({
+    auditRoot,
+    rawFiles,
+    sanitize,
+    id: "gl-counter-gate-verify",
+    name: "GL 计数包装器与 GL 硬门裁决器自检（M101）",
+    jsonRel: GL_GATE_JSON_REL,
+    mdRels: [GL_GATE_MD_REL],
+    rawSubdir: "experiments/gl-gate",
+    summarize: summarizeGlCounterGateVerify
+  });
+  if (glGateExp) experiments.push(glGateExp);
+
+  const lk2PrebakeExp = appendSourcePresentExperiment({
+    auditRoot,
+    rawFiles,
+    sanitize,
+    id: "lk2-prebake-sections",
+    name: "LK2 离线模板预烘焙与 AIR1 区段写入（M51）",
+    jsonRel: LK2_PREBAKE_JSON_REL,
+    extraJsonRels: [LK2_PREBAKE_MANIFEST_REL],
+    mdRels: [LK2_PREBAKE_MD_REL],
+    rawSubdir: "experiments/lk2-prebake",
+    summarize: summarizeLk2PrebakeSections
+  });
+  if (lk2PrebakeExp) experiments.push(lk2PrebakeExp);
+
+  const statePatchesExp = appendSourcePresentExperiment({
+    auditRoot,
+    rawFiles,
+    sanitize,
+    id: "state-patches-bake",
+    name: "statePatch 离线字段差分与幂等覆盖烘焙（M50）",
+    jsonRel: STATE_PATCHES_JSON_REL,
+    mdRels: [STATE_PATCHES_MD_REL],
+    rawSubdir: "experiments/state-patches",
+    summarize: summarizeStatePatchesBake
+  });
+  if (statePatchesExp) experiments.push(statePatchesExp);
+
+  const fontBakeExp = appendSourcePresentExperiment({
+    auditRoot,
+    rawFiles,
+    sanitize,
+    id: "font-bake-metrics",
+    name: "离线字体 advance / kern 预烘与 metricsRev 自检",
+    jsonRel: FONT_BAKE_JSON_REL,
+    extraJsonRels: [FONT_BAKE_MANIFEST_REL],
+    mdRels: [FONT_BAKE_MD_REL],
+    rawSubdir: "experiments/font-bake",
+    summarize: summarizeFontBakeMetrics
+  });
+  if (fontBakeExp) experiments.push(fontBakeExp);
 
   for (const phaseId of ["M0b", "M1"]) {
     const related = experiments.filter((exp) => exp.phase === phaseId);

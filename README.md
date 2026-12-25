@@ -4,14 +4,14 @@ audit 项目的实验 / 数据看板：把 `audit/reports/**` 的静态审计与
 
 看板形态参照 `games/switch-lab`（机制判定实验室）——零依赖 vanilla 静态站点 + Node 刷新 / 构建脚本 + 内容哈希 `?v=` 重写——但 audit-lab **不跑判定、不启动浏览器、不访问网络**，只读 `audit/` 的既有报告；实验执行与浏览器门在 `audit/` 与本机 Chrome 完成。
 
-## 当前数据（M0a + M0b / M1 / mountIR / divergences / baseline / text-pixel-gate / remote-verify / ms1 多报告源）
+## 当前数据（M0a + M0b / M1 / mountIR / divergences / baseline / text-pixel-gate / remote-verify / ms1 / dom-p0 / gl-gate / lk2-prebake / state-patches / font-bake 多报告源）
 
 - 基础数据源：`../audit/reports/m0a/m0a-results.json`（schema `m0a-static-1`）与 `../audit/reports/m0a/M0A-REPORT.md`；`typoraBaselineCommit` 读自 `../audit/typora-baseline.json`。
 - 4 款游戏：`clash-royale`、`boxhead`、`brick-breaker`、`sheep-sheep`。
 - 47 处 `innerHTML` 赋值点（26 非空 / 25 可静态还原 / 1 非字面量），45 个源码模板组（14 个 childTemplate）。
 - 统一门（最保守权重口径 Top-50 `templateSourceId` 覆盖率 ≥60%）：4/4 游戏与合并池均判 `continue-component-ir`，即「静态支持继续组件 IR（待 M0b 运行时验证）」；Top-50 在组数 ≤50 时已饱和，需结合 Top-10 / Top-20 与 M0b 运行时采样解读。
 - 当 `../audit` 只有 M0a 报告（没有任何下表额外报告源）时：`report.json` 与 M0a-only 版本**逐字节一致**（无 `m0b` 键、`experiments: []`、M0b–M3 `phases[].status` 均为 `pending`）。
-- 当 `../audit` 存在下表任一额外报告源时，自动把已有报告收进 `data/raw/` 并做自适应摘要提取；统一清单中的实验项在源 JSON 缺失时 `status` 记为 `'pending'`，`summary` 写明「未运行/待实测」（`divergences` 与 `c8b2f04` 基线沿用「存在才追加、缺失跳过」）：
+- 当 `../audit` 存在下表任一额外报告源时，自动把已有报告收进 `data/raw/` 并做自适应摘要提取；统一清单中的实验项在源 JSON 缺失时 `status` 记为 `'pending'`，`summary` 写明「未运行/待实测」（`divergences`、`c8b2f04` 基线与新增 5 条独立可选实验均沿用「源 JSON 存在才追加、缺失跳过」，其中仅有空目录或孤立二进制不会触发追加）：
 
 | 报告源（相对 `audit/`） | 产出字段 / `experiments[].id` | `status` / `evidenceStatus` 规则 |
 | --- | --- | --- |
@@ -23,13 +23,18 @@ audit 项目的实验 / 数据看板：把 `audit/reports/**` 的静态审计与
 | `reports/text-pixel-gate/text-pixel-gate-results.json`、`TEXT-PIXEL-GATE-REPORT.md` 及目录下 PNG | 实验 `text-pixel-l1-gate`（`phase: "M1"`），含 26 张 `images` 映射与 `metrics`（ink/inkMass/paint/blob 最大值与逐项通过数、irVsOld、measureText/fillText 增量、负对照） | JSON 在且 `summary.allVsChromeTextGatesPassBothDpr === true`：`prototype-measured`；JSON 在但未全过或缺失：`pending`（缺失时 summary 写明「未运行/待实测」，未全过时 summary 写明「未达标项」） |
 | `reports/remote-verify/linux-chromium-results.json`、`REMOTE-VERIFY-REPORT.md` | 实验 `remote-linux-chromium-verify`（`phase: "M1"`），含 `metrics`（Chromium 版本、100 次增量误差、memory.grow 误差、跨环境 bitExact、FontShaper vs measureText 误差、行数一致性、pageerror、远端 npm test 计数） | JSON 在且核心验证全过：`prototype-measured`；JSON 缺失或核心验证未全过：`pending` |
 | `reports/ms1/ms1-audit-results.json`、`MS1-AUDIT-REPORT.md` | 实验 `ms1-six-gate-summary`（`phase: "M1"`），含 `metrics.gateStatuses`（六道闸各自 status）与各闸关键指标 | JSON 在：`prototype-measured`（表示报告已收集）；缺失：`pending`（「未运行/待实测」） |
+| `reports/dom-p0/dom-p0-results.json`、`DOM-P0-DIFF-REPORT.md`（仅复制 JSON/MD） | 实验 `dom-p0-bridge-diff`（不设 `phase`），含两臂通过率、`selfCheck`、mismatch 分类计数、根因清单摘要与 `coverageBoundary` caveats | 源 JSON 存在才追加（`pass` 不设硬判，基线报告 `status: "prototype-measured"` 表示报告已收集）；缺失跳过、不生成 pending 项 |
+| `reports/gl-gate/gl-gate-verify.json`、`GL-GATE-VERIFY-REPORT.md`（仅复制 JSON/MD，不拷 `png/`） | 实验 `gl-counter-gate-verify`（不设 `phase`），含 `pass`/`windowValid`/`formalWindow`/`formalM1GlGateRunOnRealGames`、`localMockSummary`、场景 A–D 与 `unitTests` 指标 | 源 JSON 在且 `pass === true`：`prototype-measured`；JSON 在但 `pass !== true`：`pending`；JSON 缺失：跳过 |
+| `reports/lk2-prebake/lk2-prebake-results.json`、`manifest.json`、`LK2-PREBAKE-REPORT.md`（仅复制 JSON/MD，**不拷 `bin/*.air1`**） | 实验 `lk2-prebake-sections`（不设 `phase`），含 `totals`、`sections` 区段契约、`air1Packages` 自检、本机/远端 wasm 对拍与固定池实例化验证指标 | 源 JSON 在且 `pass === true`：`prototype-measured`；JSON 在但 `pass !== true`：`pending`；JSON 缺失：跳过 |
+| `reports/state-patches/state-patches-results.json`、`STATE-PATCHES-REPORT.md`（仅复制 JSON/MD，**不拷 `air1/` 二进制与 computed 中间 JSON**） | 实验 `state-patches-bake`（不设 `phase`），含 `totals`、不变量、`skippedPropertiesSummary` 与逐夹具幂等/反向自检/热路径对拍指标 | 源 JSON 在且全部幂等/反向自检/热路径对拍/AIR1 verify 通过：`prototype-measured`；未全过：`pending`；JSON 缺失：跳过 |
+| `reports/font-bake/font-bake-results.json`、`font-bake-manifest.json`、`FONT-BAKE-REPORT.md`（仅复制 JSON/MD，**不拷 `.fbm1` 二进制**） | 实验 `font-bake-metrics`（不设 `phase`），含 `summary`/`totals`、`recordCount`、误差最大值、5000 条压力串最大误差与逐记录宽度/代次自检指标 | 源 JSON 在且 `overallPass`/`allWidthPass`/`allGenerationPass` 与逐记录 `checks.pass` 全为 `true`：`prototype-measured`；未全过：`pending`；JSON 缺失：跳过 |
 
 - `phases[].status` 的取值集合保持 `done` / `pending` 不变：实验原型或采样报告到位**不等于**统一硬门验收通过，因此 M0b / M1 在硬门全过前 `status` 仍为 `pending`，另外用可选字段 `evidenceStatus`（`"measured"` / `"partial"`）、`evidenceSummary` 与 `experimentIds` 表达证据进度。
 - 每项实验结构为 `{ id, phase?, name, status, summary, metrics, artifacts, caveats, artifactSources, images? }`；完整字段定义见 [`DATA-CONTRACT.md`](DATA-CONTRACT.md) §6。
 - **当前独立公开仓 `Fzcpp/audit-lab` `main` 中已提交的 `data/report.json` 实际内容**（已直读核对 `data/report.json` 与 `../audit/reports/` 源文件）：
   - `phases`（硬门状态与证据状态严格分开）：`M0a` `status: "done"`；`M0b` `status: "pending"` + `evidenceStatus: "measured"`（`experimentIds: ["m0b-runtime-sampling", "m0b-four-blocks-baseline"]`）；`M1` `status: "pending"` + `evidenceStatus: "measured"`（`experimentIds: ["m1-batch-prototype", "m1-mountir-prototype", "text-pixel-l1-gate", "remote-linux-chromium-verify", "ms1-six-gate-summary"]`）；`M2`、`M3` `status: "pending"`（无 `evidenceStatus`）。`phases[].evidenceSummary` 明确写明「对应已接入实验的实测数据文件已到位；阶段 status 保持 pending，待统一硬门全部验收后再改为 done」。注意 `evidenceStatus: "measured"` 只表示「实验源数据文件已到位」，**不是硬门通过**。
   - 顶层 **`m0b` 节点**：`status: "prototype-measured"`、`evidenceStatus: "measured"`，含 `summary`、`source`、`raw`、`games`（clash 18/18、boxhead 15/15 PASS）、`aggregate`（DOM 写调用 19154 次 / 实际变更 2699 次等）与 `caveats`。
-  - **`experiments` 共 8 条**（按数组顺序，`data/report.json` 直读核对）：
+  - **`experiments` 共 13 条**（原 8 条 + 新增 5 条独立可选实验；按数组顺序，`data/report.json` 直读核对。新增 5 条均不设 `phase`，因此 M0b / M1 的 `experimentIds` 与 `evidenceStatus: "measured"` 保持不变）：
 
     | 顺序 | `id` | `phase` | `status` | `name` | 摘要与 caveats 边界 | 画廊图片 `images` 数 |
     |---|---|---|---|---|---|---|
@@ -41,8 +46,13 @@ audit 项目的实验 / 数据看板：把 `audit/reports/**` 的静态审计与
     | 6 | `text-pixel-l1-gate` | `M1` | `prototype-measured` | 含文字 L1 文本槽像素硬门实测 | `allVsChromeTextGatesPassBothDpr=true`：4 场景 × 3 对比 × DPR1/2 共 **24/24** 通过，最大 `ink=0.3845`（≤0.5）、`inkMass=0.02507`（≤0.15）、`paint=0`、`blob=0`；`irVsOld` 内部自洽 **8/8**；600 次 L1 切换 `measureText` 与 `fillText` 增量均 **0**；负对照有牙、pageerror=0。caveats 明确：受控同源字体 + 预烘图集、远端 Chromium 140（SwiftShader）非本机正式持锁窗的**含文字 L1 TextSlot 渲染侧像素子项**，不代表 M1 整体像素硬门（整页 IR 挂载 + 官方游戏 golden）通过；`paint/blob=0` 源于官方 `textRects` 涂白；含 `·`（U+00B7）等非白名单字符会触发 packer `tier=2 / needsLayout=true` L2 回退 | **26**（平铺 PNG 全部原样复制到 `data/raw/experiments/text-pixel-gate/`） |
     | 7 | `remote-linux-chromium-verify` | `M1` | `prototype-measured` | 远端 Linux Chromium 自有内核与字体跨平台验证 | `overallPass=true`，Chromium `140.0.7339.16`；页内自有内核 **100** 次增量误差 **0px**、`memory.grow` 扩容（1310720→9043968B）后及后续增量误差均 **0px**；Linux Node vs Chromium Float32 跨环境 `bitExact=true`（**4/4** 场景）；FontShaper vs Canvas `measureText` 整串最大误差 `0.000885px`、换行行数 **5/5** 一致；`pageerror=0`。caveats 如实记录：远端 Linux 非独占参考环境、FontShaper（advance+kern）与完整 shaping 的模型差异、服务器未装 cargo 仅测已提交 dist wasm、远端独立 `npm test` 有 **1** 个外部基线依赖用例失败（`fail=1` / `baseline root required`，tests=1227 / pass=1147 / skipped=79） | 0 |
     | 8 | `ms1-six-gate-summary` | `M1` | `prototype-measured` | MS1 六道闸端到端组装汇总 | 六道闸状态：闸1/2/3/6 = `pass`，闸4 = `evidence-collected-with-scope-limits`，闸5 = `open-items-documented`（共 **4/6** `pass`）；闸1 运行时 `node:` 导入 0 处、闸2 crate 测试 **33/33**、闸3 纯 Node 数据流 A–D 全过（`real-lk2`）；闸4 `vsChrome` paint/blob 过但 DPR2 `irOriginal.irVsOld` `delta>4` 全 0=false（未过内部增强门）；闸5 `M34 windowValid=false`、已知未达标项 **5** 项、待正式浏览器窗清单 **7** 项。caveats 明确：六道闸是工程与数据流组装检查，**闸 1/2/3/6 pass 不等于 M1/M2 里程碑硬门达标**，闸 5 如实列出未达标项 | 0 |
+    | 9 | `dom-p0-bridge-diff` | （未设 `phase` 字段） | `prototype-measured` | DOM 桥 P0 差分对拍（M102 基线轮） | `dom-p0-results.json` 已收入：**146** 个用例（8 个覆盖组），`pure-js-bridge-core` **117/146（80.14%）**、`bridge-over-dom-adapter` **121/146（82.88%）**；`mismatch` 记录 **54** 条、归为 **13** 个根因条目；自检 `gatesPassed=true`（原生 Chrome / 纯 JS / 适配臂确定性全 true，负对照 3/3 检出）。`summary` 与 `caveats` 明确：**这是 M102 基线轮报告，后续 M106/M107 修复在途，落盘数字为基线实测**；并说明非正式计时窗、`compareMo=false` 口径与 coalesce harness 编排边界 | 0 |
+    | 10 | `gl-counter-gate-verify` | （未设 `phase` 字段） | `prototype-measured` | GL 计数包装器与 GL 硬门裁决器自检（M101） | `gl-gate-verify.json` 已收入：`pass=true`（包装器与裁决器工程自检），`localMockSummary` 8 类分区全 pass，场景 A/B/D pass、C 非正式窗参考 medianDelta=0.1ms/帧；但 `windowValid=false`、`formalWindow=false`、`chromeLockHeld=false`，且 **`formalM1GlGateRunOnRealGames=false`**。caveats 明确写出：本报告验证包装器与裁决器自检，`formalM1GlGateRunOnRealGames` 实读值为 false，不代表真游戏 M1 GL 四档硬门已通过 | 0 |
+    | 11 | `lk2-prebake-sections` | （未设 `phase` 字段） | `prototype-measured` | LK2 离线模板预烘焙与 AIR1 区段写入（M51） | `lk2-prebake-results.json` + `manifest.json` 已收入：`pass=true`，4 款游戏 **45** 个模板（`missingM0aTemplates=0`）、节点 119、varint5 槽 119、组件槽 68，LK2 帧 blob **39715 B**；5 个 AIR1 包（含合并包）全部通过 `0x0011`/`0x0012`/`0x0013` 区段与 M27 `validatePackage` 自检；真实 `layout_kernel.wasm` 对拍本机直接帧与合并包读回均 **45/45 PASS（maxΔ=0px）**，远端 Linux Node wasm 亦通过。只收 JSON/MD，**未复制 `.air1` 二进制**；caveats 说明外部只读 `layout_kernel.wasm` 依赖与 loader 对扩展区段尚未原生解码等边界 | 0 |
+    | 12 | `state-patches-bake` | （未设 `phase` 字段） | `prototype-measured` | statePatch 离线字段差分与幂等覆盖烘焙（M50） | `state-patches-results.json` 已收入：5 个真实 CSS 夹具、**60** 种状态组合；随机序列 **25000** 条 / 应用 **136480** 次失配 **0**，Chrome 反向自检 **60** 状态 / **416** 字段通过率 **1**，M14 热路径对拍 **60000** 对逐字节一致；`skippedPropertiesSummary` 共 **15** 类属性（其中随状态变化跳过 **3** 类：`background-image`/`box-shadow`/`filter`）。只收 JSON/MD，不拷 `air1/` 二进制；caveats 明确 100% 仅限已映射可变字段集合 | 0 |
+    | 13 | `font-bake-metrics` | （未设 `phase` 字段） | `prototype-measured` | 离线字体 advance / kern 预烘与 metricsRev 自检 | `font-bake-results.json` + `font-bake-manifest.json` 已收入：`overallPass=true`（`allWidthPass`/`allGenerationPass` 均 true），records **15** 条全部通过；入选字符 200 条随机串全局最大误差 **0.0001831 px**（≤0.5px 硬门），最大 p95 **0.0001221 px**；5000 条压力串最大 max **4 px**（非硬门，含通用标点跨 script 回退切换）；15 个 `.fbm1` 共 **631708 B**。**`.fbm1` 二进制未内嵌看板**（仅链 JSON/MD/manifest）；caveats 如实说明 M1 启动 ~2ms 目标真机命中率待验、剔除码位显式 miss 与非零 letterSpacing 边界 | 0 |
 
-> 注：独立公开仓 `Fzcpp/audit-lab` 的 `data/raw/` 现已包含 **61** 个跟踪文件（原 29 个 + text-pixel-gate 26 张 PNG 与 2 份报告 + remote-verify 2 份 + ms1 2 份），全部 `artifacts` / `images` raw 指针均真实存在，`npm run build` 与 `npm test` 全绿。外层 Tower 分支把 `audit-lab/` 当普通目录跟踪时曾受根 `.gitignore` 的 `screenshots/` 规则影响漏掉 mountIR 截图，这与独立仓 submodule（`games/audit-lab`）无关。
+> 注：当前 `data/raw/` 共 **73** 个文件（原 61 个 + dom-p0 2 份 + gl-gate 2 份 + lk2-prebake 3 份 + state-patches 2 份 + font-bake 3 份；新增 12 份全部为 JSON/Markdown 文本，不含 `.air1` / `.fbm1` 二进制），全部 `artifacts` / `images` raw 指针均真实存在，`npm run build` 与 `npm test` 全绿。外层 Tower 分支把 `audit-lab/` 当普通目录跟踪时曾受根 `.gitignore` 的 `screenshots/` 规则影响漏掉 mountIR 截图，这与独立仓 submodule（`games/audit-lab`）无关。
 
 ## 命令
 
@@ -69,7 +79,7 @@ npm test
 
 1. 解析 audit 根：`--audit-root` > `AUDIT_ROOT` > `path.resolve(<audit-lab>, "..", "audit")`。
 2. 校验 `reports/m0a/m0a-results.json` 存在、合法且 `schemaVersion === "m0a-static-1"`、`games` 为 4 款并检查关键字段；读取 `reports/m0a/M0A-REPORT.md` 与 `typora-baseline.json`。缺文件 / 损坏 JSON / 字段不符都会给出明确中文报错并非零退出。
-3. 在内存中扫描上述白名单额外报告源（M0b / M1 / mountIR / divergences / baseline / text-pixel-gate / remote-verify / ms1），用自适应提取函数生成 `m0b` 节点与 `experiments` 条目；统一清单内缺失的受管实验项标 `status: "pending"` 并在 `summary` 写明「未运行/待实测」；写入 `report.json` 的摘要文本会脱敏机器绝对路径与本地端口。
+3. 在内存中扫描上述白名单额外报告源（M0b / M1 / mountIR / divergences / baseline / text-pixel-gate / remote-verify / ms1，以及 dom-p0 / gl-gate / lk2-prebake / state-patches / font-bake 源 JSON），用自适应提取函数生成 `m0b` 节点与 `experiments` 条目；统一清单内缺失的受管实验项标 `status: "pending"` 并在 `summary` 写明「未运行/待实测」，独立可选源按「源 JSON 存在才追加、缺失跳过」处理；写入 `report.json` 的摘要文本会脱敏机器绝对路径与本地端口。
 4. 清空重建 `data/`：将 M0a 两份源报告按 LF 规范化写入 `data/raw/`，额外文本源按 LF 规范化、图片按原始字节写入 `data/raw/m0b/` 与 `data/raw/experiments/`，并生成规范化 `data/report.json`（`schemaVersion: "audit-lab-1"`，字段契约见 [`DATA-CONTRACT.md`](DATA-CONTRACT.md)）。文本 `sha256` 与 `?v=` 均基于 LF 规范字节，PNG/JPG 基于原始字节；`.gitattributes` 统一 `eol=lf` 且 `*.png binary`。
 5. 输出字节确定性：不写入运行期时间、随机数或机器绝对路径；连续两次运行逐字节一致，Windows 与 Linux（LF 检出）结果相同。没有任何额外报告源时，输出与旧版 M0a-only 逐字节相同。
 
@@ -83,7 +93,7 @@ npm test
 
 ## 数据来源与后续扩展
 
-- 当前只读数据源为 `../audit/reports/**` 与 `../audit/typora-baseline.json`，只扫描固定白名单路径（M0a 三件套 + 上表 M0b / M1 / mountIR / divergences / baseline / text-pixel-gate / remote-verify / ms1 报告）。扩展 JSON 存在但不是合法 JSON 时会明确中文报错并非零退出；文件不存在则按 `pending`（未运行/待实测）或跳过规则处理。
+- 当前只读数据源为 `../audit/reports/**` 与 `../audit/typora-baseline.json`，只扫描固定白名单路径（M0a 三件套 + 上表 M0b / M1 / mountIR / divergences / baseline / text-pixel-gate / remote-verify / ms1 / dom-p0 / gl-gate / lk2-prebake / state-patches / font-bake 报告）。扩展 JSON 存在但不是合法 JSON 或顶层非对象时会明确中文报错并非零退出；文件不存在则按 `pending`（未运行/待实测）或跳过规则处理。
 - M2 / M3 等后续阶段仍按 [`DATA-CONTRACT.md`](DATA-CONTRACT.md) 的追加约定扩展：不删改既有字段语义、不破坏「无额外报告时与 M0a-only 逐字节一致」的兼容基线，修改 `report.json` 结构时同步更新 `DATA-CONTRACT.md`、`tools/lib/report.mjs` 与 `test/`。
 - `data/` 与 `tools/` 必须入库；`site/` 是构建产物，不入库。
 - 若当前审计报告在别的分支/worktree 尚未合并进 `../audit`，可先用临时合并目录运行 `node tools/refresh.mjs --audit-root <含 m0b/m1 报告的 audit 根>` 预览效果，不必改动 `../audit`。
@@ -138,12 +148,12 @@ audit-lab/
 - **hash 深链与前进/后退**：路由由 `location.hash` + `hashchange` 驱动，点击导航、打开模板详情与浏览器前进/后退一致恢复视图；同游戏内切换模板详情保持筛选状态（筛选条件存于内存 `state.filters`，不写入 hash）。
 - **`#exit-btn` 退出契约**：顶栏「返回游戏厅」按钮（`id="exit-btn"`）发送 `window.parent.postMessage({ type: 'lowpoly:exit' }, '*')`，由外层 iframe 宿主关闭游戏页；不直接改 `window.top.location`。
 - **加载失败与重试**：`fetch('data/report.json', { cache: 'no-cache' })` 失败时展示中文错误框与 **`#retry-btn`（「重试读取 data/report.json」）**按钮，点击重新请求；`#/raw` 的内嵌 Markdown 拉取失败也有明确错误提示。
-- **移动端自适应（<760px）**：`app.css` 在 `@media (max-width: 1080px)` 与 **`@media (max-width: 760px)`** 下把布局切为窄屏单栏、缩小内边距并限制 `max-width:100%` 与 `.table-wrap` 内部横滚。M30 评审在腾讯云 Linux Chromium 实测 **22/22 项检查全过**；M46 评审独立实测 **13/13 项全过**（当时 `data/` 含 3 条实验，M46 时点纯 Node `npm test` 为 **39/39 绿**）。**当前多报告刷新注记（纯 Node，不启动浏览器）**：独立公开仓 `Fzcpp/audit-lab` 的 `data/` 当前含 **8 条**实验（61 个 `data/raw` 文件全部入库，含 text-pixel-gate 26 张 PNG），`npm test` 为 **41/41 绿**、`npm run build` 全部 raw 指针校验通过；总站以 submodule（`games/audit-lab`）形式拉取的正是这个独立仓的提交，图片与原始报告齐全。
+- **移动端自适应（<760px）**：`app.css` 在 `@media (max-width: 1080px)` 与 **`@media (max-width: 760px)`** 下把布局切为窄屏单栏、缩小内边距并限制 `max-width:100%` 与 `.table-wrap` 内部横滚。M30 评审在腾讯云 Linux Chromium 实测 **22/22 项检查全过**；M46 评审独立实测 **13/13 项全过**（当时 `data/` 含 3 条实验，M46 时点纯 Node `npm test` 为 **39/39 绿**）。**当前多报告刷新注记（纯 Node，不启动浏览器）**：当前 `data/` 含 **13 条**实验（原 8 条 + 新增 5 条独立可选报告，73 个 `data/raw` 文件全部入库，含 text-pixel-gate 26 张 PNG，新增 12 份均为 JSON/MD 文本），`npm test` 为 **45/45 绿**、`npm run build` 全部 raw 指针校验通过；总站以 submodule（`games/audit-lab`）形式拉取的正是 `Fzcpp/audit-lab` 的提交（Chief 同步发布至公开仓与总站 gitlink 后线上生效），图片与原始报告齐全。
 
 ### 当前 UI 展示范围与硬门口径的边界（防误读）
 
 1. **UI 有实测数据 ≠ 硬门通过**：`#/m0b` 与 `#/experiments` 已把 `m0b`、`experiments` 和 `data/raw/` 里的实测报告渲染成专属视图（M46），但总览路线图阶段卡与硬门徽标仍按 `phases[].status` 保持 `pending`（在统一硬门全过前不改成 `done`）。M0b 的 L1/L2/L3 占比明确标为【估算】，M1 卡片如实展示 `prototype-measured` 与未过像素门（`maxDelta` 尖刺）的 caveats。
-2. **总览页「当前未做 M0b 运行时 MutationObserver / 调用栈实测」提示句口径**：那句位于 M0a 饱和警示卡内（`app.js`），是描述 M0a 静态源码扫描结论本身的证据来源（M0a 扫描当时确实不含运行时采样）；真实运行时采样结果请点左侧 **③ M0b 运行时实测（`#/m0b`）** 或看 [11-EVIDENCE-LEDGER.md](../audit/docs/11-EVIDENCE-LEDGER.md) 证据账本。**当前 `data/report.json` 中 8 条 `experiments` 的条目 `status` 均为 `prototype-measured`**（表示对应实验源报告已收集且实验数据就绪），但注意 `prototype-measured` **不等于对应里程碑硬门通过**——尤其 `m0b-four-blocks-baseline` 的源报告 `windowValid=false`、`m1-mountir-prototype` 的源报告是非独占参考窗、`text-pixel-l1-gate` 仅为同源字体+预烘图集下的 L1 TextSlot 渲染侧像素子项、`ms1-six-gate-summary` 的闸 4/5 仍记录未达标项与留门清单（详见上文 8 条实验表）。`#/experiments` 的图片画廊计数来自 `m1-batch-prototype`（12 张）、`m1-mountir-prototype`（6 张）与 `text-pixel-l1-gate`（26 张），合计 **44** 张；`#/raw` 底部如实显示 `experiments` 真实条目数（当前 8 条）与从 `images` 统计到的图片数（44 张）。
+2. **总览页「当前未做 M0b 运行时 MutationObserver / 调用栈实测」提示句口径**：那句位于 M0a 饱和警示卡内（`app.js`），是描述 M0a 静态源码扫描结论本身的证据来源（M0a 扫描当时确实不含运行时采样）；真实运行时采样结果请点左侧 **③ M0b 运行时实测（`#/m0b`）** 或看 [11-EVIDENCE-LEDGER.md](../audit/docs/11-EVIDENCE-LEDGER.md) 证据账本。**当前 `data/report.json` 中 13 条 `experiments` 的条目 `status` 均为 `prototype-measured`**（表示对应实验源报告已收集且实验数据就绪；对 `dom-p0-bridge-diff` 而言表示 M102 基线轮报告已收集，**不**表示两臂通过率 100%），但注意 `prototype-measured` **不等于对应里程碑硬门通过**——尤其 `m0b-four-blocks-baseline` 的源报告 `windowValid=false`、`m1-mountir-prototype` 的源报告是非独占参考窗、`text-pixel-l1-gate` 仅为同源字体+预烘图集下的 L1 TextSlot 渲染侧像素子项、`ms1-six-gate-summary` 的闸 4/5 仍记录未达标项与留门清单、`dom-p0-bridge-diff` 两臂仅 117/146 与 121/146（且为 M106/M107 修复前基线）、`gl-counter-gate-verify` 的 `formalM1GlGateRunOnRealGames=false`（详见上文 13 条实验表）。`#/experiments` 的图片画廊计数来自 `m1-batch-prototype`（12 张）、`m1-mountir-prototype`（6 张）与 `text-pixel-l1-gate`（26 张），合计 **44** 张；`#/raw` 底部如实显示 `experiments` 真实条目数（当前 13 条）与从 `images` 统计到的图片数（44 张）。
 3. **路径安全**：所有图片和 raw 链接必须经 `safeLabAssetHref` 校验（只允许 `data/raw/` 下无 `..`、无反斜杠、无盘符的相对路径加可选 `?v=` 哈希），防止路径穿越或外部资源注入。M0b/M1 在统一硬门验收前一律不得宣称「M1 达标」。
 
 ## 本地构建与 HTTP 预览 SOP（禁止 `file://` 双击）

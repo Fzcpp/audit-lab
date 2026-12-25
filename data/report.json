@@ -14280,6 +14280,1673 @@
           "raw": "data/raw/experiments/ms1/ms1-audit-results.json?v=068f0ab89b"
         }
       ]
+    },
+    {
+      "id": "dom-p0-bridge-diff",
+      "name": "DOM 桥 P0 差分对拍（M102 基线轮）",
+      "status": "prototype-measured",
+      "summary": "DOM 桥 P0 差分基线轮（M102，Oracle=腾讯云原生 Chromium 140 真实 DOM，非 typora shim）：共 146 个独立用例（8 个覆盖组）；pure-js-bridge-core 通过 117/146（80.14%），bridge-over-dom-adapter 通过 121/146（82.88%）——两臂均未 100% 通过；mismatch 记录共 54 条（按臂：pure-js-bridge-core=29、bridge-over-dom-adapter=25），归为 13 个根因/分组条目；自检 gatesPassed=true：Chrome 原生两臂重跑确定性=true、纯 JS 确定性=true、DOM 适配臂确定性=true、负对照检出 3/3；这是 M102 基线轮报告；后续 M106/M107 修复在途，落盘数字为基线实测，不代表当前工作树最新通过率。",
+      "metrics": {
+        "mission": "M102",
+        "schemaVersion": "dom-p0-results/1",
+        "oracle": "Tencent Cloud native Chromium 140 real DOM (armMode=\"chrome-native\"); never typora shim",
+        "totalCases": 146,
+        "coverageGroupCount": 8,
+        "coverageGroups": [
+          {
+            "key": "dataset",
+            "label": "dataset 创建/覆盖/delete 与属性同步、Proxy 身份与枚举",
+            "count": 16
+          },
+          {
+            "key": "classlist",
+            "label": "classList 多空格/重复 token/toggle force/replace/增删异常",
+            "count": 18
+          },
+          {
+            "key": "attributes",
+            "label": "setAttribute/removeAttribute 幂等、大小写归一、布尔属性与 src",
+            "count": 18
+          },
+          {
+            "key": "innerhtml",
+            "label": "innerHTML 实体/序列化 round-trip/脚本不执行/文本与嵌套标签/模板 reconcile",
+            "count": 30
+          },
+          {
+            "key": "coalesce",
+            "label": "同帧多次 innerHTML 写入 coalesce 与几何/查询/事件屏障",
+            "count": 8
+          },
+          {
+            "key": "events",
+            "label": "W3C 事件捕获冒泡/AT_TARGET/once/stop 两态/preventDefault/passive/remove/on*/signal",
+            "count": 32
+          },
+          {
+            "key": "activation",
+            "label": "checkbox checked 翻转与回滚、input/change 顺序、label 关联与 button 行为",
+            "count": 16
+          },
+          {
+            "key": "geometry",
+            "label": "受控样式下 getBoundingClientRect / offset* 数值与 display:none",
+            "count": 8
+          }
+        ],
+        "compareMoTrueCount": 92,
+        "compareMoFalseCount": 54,
+        "pureJsPass": 117,
+        "pureJsFail": 29,
+        "pureJsPassRate": 0.8014,
+        "pureJsPassPercent": 80.14,
+        "domAdapterPass": 121,
+        "domAdapterFail": 25,
+        "domAdapterPassRate": 0.8288,
+        "domAdapterPassPercent": 82.88,
+        "arms": {
+          "pure-js-bridge-core": {
+            "pass": 117,
+            "fail": 29,
+            "passRate": 0.8014,
+            "passPercent": 80.14,
+            "mismatchCount": 29,
+            "byCategory": {
+              "activation": {
+                "total": 16,
+                "pass": 15,
+                "fail": 1
+              },
+              "attributes": {
+                "total": 18,
+                "pass": 13,
+                "fail": 5
+              },
+              "classlist": {
+                "total": 18,
+                "pass": 8,
+                "fail": 10
+              },
+              "coalesce": {
+                "total": 8,
+                "pass": 8,
+                "fail": 0
+              },
+              "dataset": {
+                "total": 16,
+                "pass": 14,
+                "fail": 2
+              },
+              "events": {
+                "total": 32,
+                "pass": 28,
+                "fail": 4
+              },
+              "geometry": {
+                "total": 8,
+                "pass": 7,
+                "fail": 1
+              },
+              "innerhtml": {
+                "total": 30,
+                "pass": 24,
+                "fail": 6
+              }
+            }
+          },
+          "bridge-over-dom-adapter": {
+            "pass": 121,
+            "fail": 25,
+            "passRate": 0.8288,
+            "passPercent": 82.88,
+            "mismatchCount": 25,
+            "byCategory": {
+              "activation": {
+                "total": 16,
+                "pass": 16,
+                "fail": 0
+              },
+              "attributes": {
+                "total": 18,
+                "pass": 14,
+                "fail": 4
+              },
+              "classlist": {
+                "total": 18,
+                "pass": 9,
+                "fail": 9
+              },
+              "coalesce": {
+                "total": 8,
+                "pass": 8,
+                "fail": 0
+              },
+              "dataset": {
+                "total": 16,
+                "pass": 14,
+                "fail": 2
+              },
+              "events": {
+                "total": 32,
+                "pass": 28,
+                "fail": 4
+              },
+              "geometry": {
+                "total": 8,
+                "pass": 7,
+                "fail": 1
+              },
+              "innerhtml": {
+                "total": 30,
+                "pass": 25,
+                "fail": 5
+              }
+            }
+          }
+        },
+        "byCategory": {
+          "activation": {
+            "total": 16,
+            "pure-js-bridge-corePass": 15,
+            "bridge-over-dom-adapterPass": 16
+          },
+          "attributes": {
+            "total": 18,
+            "pure-js-bridge-corePass": 13,
+            "bridge-over-dom-adapterPass": 14
+          },
+          "classlist": {
+            "total": 18,
+            "pure-js-bridge-corePass": 8,
+            "bridge-over-dom-adapterPass": 9
+          },
+          "coalesce": {
+            "total": 8,
+            "pure-js-bridge-corePass": 8,
+            "bridge-over-dom-adapterPass": 8
+          },
+          "dataset": {
+            "total": 16,
+            "pure-js-bridge-corePass": 14,
+            "bridge-over-dom-adapterPass": 14
+          },
+          "events": {
+            "total": 32,
+            "pure-js-bridge-corePass": 28,
+            "bridge-over-dom-adapterPass": 28
+          },
+          "geometry": {
+            "total": 8,
+            "pure-js-bridge-corePass": 7,
+            "bridge-over-dom-adapterPass": 7
+          },
+          "innerhtml": {
+            "total": 30,
+            "pure-js-bridge-corePass": 24,
+            "bridge-over-dom-adapterPass": 25
+          }
+        },
+        "selfCheck": {
+          "chromeNativeDeterministic": true,
+          "pureJsCoreDeterministic": true,
+          "bridgeOverDomAdapterDeterministic": true,
+          "negativeControlsAllDetected": true,
+          "gatesPassed": true,
+          "chromeNativeRunsCompared": 2,
+          "negativeControlsTotal": 3,
+          "negativeControlsDetected": 3
+        },
+        "selfCheckGatesPassed": true,
+        "mismatchTotal": 54,
+        "mismatchByCategory": {
+          "dataset": 4,
+          "classlist": 19,
+          "attributes": 9,
+          "innerhtml": 11,
+          "events": 8,
+          "activation": 1,
+          "geometry": 2
+        },
+        "mismatchByArm": {
+          "pure-js-bridge-core": 29,
+          "bridge-over-dom-adapter": 25
+        },
+        "findingCount": 13,
+        "findingsBySeverity": {
+          "P0": 2,
+          "P1": 5,
+          "P2（设计取舍，需 M2 门口径裁决）": 1,
+          "P2（宿主类模型设计差异）": 1,
+          "P2": 2,
+          "P2（宿主 UINode 已知性能优化，与 Chrome DOM 不同）": 1,
+          "P2（DOM 存储适配层交互差异）": 1
+        },
+        "findings": [
+          {
+            "id": "D-EVENT-01",
+            "severity": "P0",
+            "title": "AT_TARGET 阶段监听器顺序与 Chromium 140 不一致（capture 组先于 bubble 组）",
+            "mismatchCount": 2,
+            "affectedCaseCount": 1
+          },
+          {
+            "id": "D-EVENT-02",
+            "severity": "P0",
+            "title": "AT_TARGET capture 监听器调用 stopPropagation() 未阻止同节点 bubble 监听器",
+            "mismatchCount": 2,
+            "affectedCaseCount": 1
+          },
+          {
+            "id": "D-EVENT-03",
+            "severity": "P1",
+            "title": "dispatchEventW3C 一次性快照所有节点监听列表，漏触发「派发途中向尚未到达的祖先/目标新注册的监听器」",
+            "mismatchCount": 4,
+            "affectedCaseCount": 2
+          },
+          {
+            "id": "D-DS-01",
+            "severity": "P1",
+            "title": "dataset Proxy 未校验属性名合法性：非法键名（含连字符 / data- 前缀）静默写入而 Chrome 抛 SyntaxError",
+            "mismatchCount": 2,
+            "affectedCaseCount": 1
+          },
+          {
+            "id": "D-CL-02",
+            "severity": "P1",
+            "title": "createGuardedClassList 对非法 token（空串 / 含空格）不抛 DOMException、不保证原子性且 toggle 返回值语义不符",
+            "mismatchCount": 6,
+            "affectedCaseCount": 3
+          },
+          {
+            "id": "D-ATTR-01",
+            "severity": "P2（设计取舍，需 M2 门口径裁决）",
+            "title": "同值短路跳过 W3C MutationObserver 属性记录（与 Chrome MO 批次计数不一致）",
+            "mismatchCount": 18,
+            "affectedCaseCount": 10
+          },
+          {
+            "id": "D-ATTR-02",
+            "severity": "P1",
+            "title": "布尔属性 `disabled` 写入值被硬编码覆写为 \"disabled\"，与 Chrome 保留原字符串不符",
+            "mismatchCount": 3,
+            "affectedCaseCount": 2
+          },
+          {
+            "id": "D-CL-01",
+            "severity": "P2（宿主类模型设计差异）",
+            "title": "setAttribute(\"class\", ...) 与 className setter 把 class 压平为去重 token 序列，丢失原始字符串空白/重复项/顺序语义",
+            "mismatchCount": 6,
+            "affectedCaseCount": 3
+          },
+          {
+            "id": "D-HTML-01",
+            "severity": "P1",
+            "title": "innerHTML 进入 parseTemplate/tokenizeHtml 路径时未做 HTML 输入流换行归一化（\\r\\n 与 \\r 原样保留）",
+            "mismatchCount": 2,
+            "affectedCaseCount": 1
+          },
+          {
+            "id": "D-HTML-02",
+            "severity": "P2",
+            "title": "parseTemplate/buildPlanTree 丢弃 HTML 注释节点导致 innerHTML reconcile 结果丢失 <!--...--> 且残留双空白拼接",
+            "mismatchCount": 4,
+            "affectedCaseCount": 2
+          },
+          {
+            "id": "D-HTML-04",
+            "severity": "P2",
+            "title": "innerHTML reconcile 树构建（parseTemplate/buildPlanTree）缺失 HTML5「in body」游离闭合标签恢复规则（游离 </p> 未生成末尾空 <p></p>）",
+            "mismatchCount": 2,
+            "affectedCaseCount": 1
+          },
+          {
+            "id": "D-HTML-03",
+            "severity": "P2（宿主 UINode 已知性能优化，与 Chrome DOM 不同）",
+            "title": "textContent 同值赋值后 Text 节点身份保留（UINode 同值短路设计）与 Chrome DOM 替换文本节点行为不同",
+            "mismatchCount": 2,
+            "affectedCaseCount": 2
+          },
+          {
+            "id": "D-HTML-05",
+            "severity": "P2（DOM 存储适配层交互差异）",
+            "title": "innerHTML 拦截器直接写 style._values 再经 CSSOM 重序列化时给 url() 值额外加上引号（bridge-over-dom-adapter 存储适配层交互）",
+            "mismatchCount": 1,
+            "affectedCaseCount": 1
+          }
+        ],
+        "formalTimingWindow": false
+      },
+      "artifacts": [
+        "data/raw/experiments/dom-p0/DOM-P0-DIFF-REPORT.md?v=2a77314094",
+        "data/raw/experiments/dom-p0/dom-p0-results.json?v=bfa45206f5"
+      ],
+      "caveats": [
+        "这是 M102 基线轮报告；后续 M106/M107 修复在途，落盘数字为基线实测。卡片展示的是源 JSON 落盘时的通过率与 mismatch 清单，不能用后续代码修复去推断或覆盖这些数字。",
+        "本报告为非正式计时窗的正确性差分测量（formalTimingWindow=false），不测量帧预算/延迟，不作为 M1/M2 性能达标或 windowValid=true 基线证据；Oracle 为原生 Chrome DOM，不以 typora shim 当真值。",
+        "MO 比对口径：innerHTML / activation / coalesce 类用例 compareMo=false（不比对中间态 MO 批次条数，DOM 终态/属性/dataset/事件仍严格比对）；同值短路跳过 MO 记录等差异仍计入 mismatch。",
+        "bridge-over-dom-adapter 臂底层存储为原生 DOM 适配器，只能证明桥守卫/事件/innerHTML 拦截在原生存储上未破坏语义，不证明自研 HTML 解析器或序列化器独立等价。",
+        "coalesce 覆盖边界：【coalesce 覆盖边界诚实披露】8 个 coal-* 用例中的同帧写队列与屏障触发时机由 harness 在桥宿主适配层编排（非桥内部原生调度器自主批处理）：harness 收到 {coalesce:true} 写入时先推入 harness 自有的 ctx.coalesceQueue（此时未调用桥的 innerHTML 拦截器）；仅在显式 flushCoalescer / barrierFlush 步骤时才调用一次桥 innerhtml-bridge.mjs 导出的纯函数 coalesceSameFrameWrites 做按目标合并（保留每个目标最后一次写入）后逐条走 innerHTML 拦截器写回；查询（textContent/innerHTML/query）、几何（getBoundingClientRect）与事件（dispatchEven…",
+        "非正式计时窗：本报告为 DOM P0 行为差分正确性测量（腾讯云 audit-with-browser-lock 串行锁内执行），不测量帧预算/延迟，不作为 M1/M2 性能达标或正式 windowValid=true 基线证据。"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/dom-p0/DOM-P0-DIFF-REPORT.md",
+          "sha256": "2a77314094016f3843abcc5d3e26bf6722a1ad118eeeb77416e0d861e8554ed1",
+          "raw": "data/raw/experiments/dom-p0/DOM-P0-DIFF-REPORT.md?v=2a77314094"
+        },
+        {
+          "sourceRel": "../audit/reports/dom-p0/dom-p0-results.json",
+          "sha256": "bfa45206f52b5802447825fc4d72f1b5d5392525da2373fe879fb91c6f10ad4b",
+          "raw": "data/raw/experiments/dom-p0/dom-p0-results.json?v=bfa45206f5"
+        }
+      ]
+    },
+    {
+      "id": "gl-counter-gate-verify",
+      "name": "GL 计数包装器与 GL 硬门裁决器自检（M101）",
+      "status": "prototype-measured",
+      "summary": "M101 GL 计数包装器与裁决器自检（reportRevision=R1-fixed）：工程自检 pass=true，但 windowValid=false、formalWindow=false、chromeLockHeld=false；真游戏正式 M1 GL 四档硬门实跑 formalM1GlGateRunOnRealGames=false（false 表示尚未在真游戏正式窗跑四档硬门）；本地纯 Node --local-mock：pass=true（8 类分区中 pass 计数 8/8，未启浏览器 browserStarted=false）；远端真实 Chromium 场景：A 计数/unwrap pass=true、B 无损像素/盒/顶点 pass=true（maxDelta=0）、D 裁决器正负例 pass=true（Node 负例拒绝 26/26、浏览器负例拒绝 19/19）；C 非正式窗包装开销参考 medianDelta=0.1ms/帧（仅参考不作硬门）；本地单测记录：pass=29/31、fail=0、skipped=2（skip 为未设远端开关的 ssh 集成与落盘自引用用例）。",
+      "metrics": {
+        "pass": true,
+        "windowValid": false,
+        "chromeLockHeld": false,
+        "remoteBrowserFlockHeld": true,
+        "remoteBrowserLockHeldDuringRun": true,
+        "formalWindow": false,
+        "formalM1GlGateRunOnRealGames": false,
+        "reportRevision": "R1-fixed",
+        "browserVersion": "140.0.7339.16",
+        "gpuBackend": "ANGLE / Vulkan SwiftShader (CPU software rasterizer)",
+        "scenarioPassSummary": {
+          "scenarioAPass": true,
+          "scenarioBPass": true,
+          "scenarioDPass": true,
+          "localMockPass": true,
+          "unitTestsPassCount": 29,
+          "unitTestsTotal": 31,
+          "unitTestsFail": 0,
+          "unitTestsSkipped": 2,
+          "unitTestsExitCode": 0
+        },
+        "localMockSummary": {
+          "mode": "local-mock",
+          "executionMode": "pure-node-fake-gl-no-browser",
+          "pass": true,
+          "windowValid": false,
+          "browserStarted": false,
+          "sectionCount": 8,
+          "sectionPassCount": 8,
+          "sections": {
+            "drawAttribution": true,
+            "evaluatorNegativeAndPositive": true,
+            "fboProgramUniform": true,
+            "hotPathStaticAudit": true,
+            "instanceModeWrapUnwrap": true,
+            "nestingAndExceptionSafety": true,
+            "unwrapRestoration": true,
+            "wrapSelfCheck": true
+          }
+        },
+        "scenarios": {
+          "A": {
+            "pass": true,
+            "r1EdgePass": true,
+            "assertionCount": 12,
+            "assertionPassCount": 12,
+            "wrapSelfCheckPass": true,
+            "glErrorAfterA": 0,
+            "stateSeqGlErrorAfterUniforms": 0
+          },
+          "B": {
+            "pass": true,
+            "windowValid": false,
+            "formalWindow": false,
+            "changedPixelsThreshold0_1": 0,
+            "deltaGt4Pixels": 0,
+            "maxDelta": 0,
+            "diffAnyPixels": 0,
+            "totalPixels": 102400,
+            "deltaGt4Pass": true,
+            "maxDeltaPass": true,
+            "boxesPass": true,
+            "maxBoxDelta": 0,
+            "verticesExactEqual": true,
+            "sceneHashEqual": true,
+            "pageErrorsOffCount": 0,
+            "pageErrorsOnCount": 0
+          },
+          "C": {
+            "windowValid": false,
+            "formalWindow": false,
+            "isReferenceOnlyNotHardGatePass": true,
+            "offMedianOfFrameMediansMs": 0.3,
+            "onMedianOfFrameMediansMs": 0.4,
+            "medianDeltaMsPerFrame": 0.1,
+            "medianDeltaPct": 33.3333,
+            "pairedMedianDeltaMsPerFrame": 0.15,
+            "meetsReferenceTargetInThisNonFormalWindow": true
+          },
+          "D": {
+            "pass": true,
+            "nodeNegativeTotal": 26,
+            "nodeNegativeRejectedCount": 26,
+            "nodePositiveTotal": 3,
+            "nodePositivePassCount": 3,
+            "browserNegativeTotal": 19,
+            "browserNegativeRejectedCount": 19,
+            "browserAllNegativesRejected": true,
+            "browserPositiveControlPass": true
+          }
+        },
+        "unitTests": {
+          "ran": true,
+          "exitCode": 0,
+          "tests": 31,
+          "pass": 29,
+          "fail": 0,
+          "skipped": 2,
+          "browserStarted": false
+        }
+      },
+      "artifacts": [
+        "data/raw/experiments/gl-gate/GL-GATE-VERIFY-REPORT.md?v=1031668b69",
+        "data/raw/experiments/gl-gate/gl-gate-verify.json?v=6ca236bb76"
+      ],
+      "caveats": [
+        "本报告验证 GL 计数包装器与裁决器自检；formalM1GlGateRunOnRealGames 为 false，不代表真游戏 M1 GL 四档硬门已通过",
+        "计时窗口标志 windowValid=false、formalWindow=false、chromeLockHeld=false（仅持远端共享串行锁 remoteBrowserFlockHeld=true，非本机 .team/chrome.lock 正式独占计时窗）；GPU 后端为 ANGLE / Vulkan SwiftShader (CPU software rasterizer)（SwiftShader 软件光栅参考环境）。",
+        "M1 GL 四档正式阈值锁死为 battleNoBackdrop ≤40、battleTwoLiveBackdrop ≤120、deckScrollPrebaked ≤45、deckScrollLive ≤100（mean 与 median 同时达标且窗口标志全真才签发四档证书）；本报告场景 C 仅为包装器自身开销粗测参考。",
+        "包装器提供 beginUiPass/endUiPass 显式作用域接口，真游戏接入仍需 IR 渲染器各 pass 与旧管线边界正确调用，并用 Three renderer.info.render.calls 交叉抽检。",
+        "非正式计时窗：未持本机 .team/chrome.lock、未跑真游戏 M1 场景，windowValid=false；仅远端 audit-with-browser-lock 串行浏览器锁防止并发 Chromium 争抢 CPU"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/gl-gate/GL-GATE-VERIFY-REPORT.md",
+          "sha256": "1031668b693144ef7880d68b8f42711ebbd7ced3460e383043e46bae02540512",
+          "raw": "data/raw/experiments/gl-gate/GL-GATE-VERIFY-REPORT.md?v=1031668b69"
+        },
+        {
+          "sourceRel": "../audit/reports/gl-gate/gl-gate-verify.json",
+          "sha256": "6ca236bb76db7ff3b41f35f471e0709ffa85d6899b6095bc7070b2fd4adad9a5",
+          "raw": "data/raw/experiments/gl-gate/gl-gate-verify.json?v=6ca236bb76"
+        }
+      ]
+    },
+    {
+      "id": "lk2-prebake-sections",
+      "name": "LK2 离线模板预烘焙与 AIR1 区段写入（M51）",
+      "status": "prototype-measured",
+      "summary": "LK2 离线模板预烘焙（M51）：pass=true，4 款游戏共 45 个 M0a 模板（missingM0aTemplates=0），骨架节点 119、varint5 槽 119、基础包组件槽 68，LK2 帧拼接字节 39715；AIR1 包 5 个（含合并包，单包 pass 计数 5/5），写入 0x0011/0x0012/0x0013 三段并置 HAS_LK2_BLOB(0x02)，M27 validatePackage 与 stride/槽归属自检见 metrics.air1Packages；真实 layout_kernel.wasm 对拍（预烘焙 vs 运行时 sendFull，容差 ≤0.01px）：本机 Node 直接帧 45/45、合并包读回 45/45（maxΔ=0px）；远端 Linux Node wasm ok=true；有状态 Lk2Session 固定池实例化验证 pass=true；测试 baker=17/17、audit npm test=764/764。",
+      "metrics": {
+        "pass": true,
+        "bakerVersion": "lk2-prebake-1",
+        "browserLaunchedAtAll": false,
+        "browserLaunchedOnWindows": false,
+        "totals": {
+          "gameCount": 4,
+          "templateCount": 45,
+          "nodeCount": 119,
+          "varint5SlotCount": 119,
+          "componentSlotCount": 68,
+          "lk2TemplatesBlobBytes": 39715,
+          "air1PackageCount": 5
+        },
+        "missingM0aTemplateCount": 0,
+        "sections": {
+          "SEC_LK2_TEMPLATES": {
+            "sectionType": "0x0011",
+            "elementStride": 1
+          },
+          "SEC_LK2_FRAME_DIR": {
+            "sectionType": "0x0012",
+            "elementStride": 16
+          },
+          "SEC_LK2_VARINT5_SLOTS": {
+            "sectionType": "0x0013",
+            "elementStride": 16
+          }
+        },
+        "containerFlagHasLk2Blob": "0x02",
+        "frameKind": "LK2_DELTA (kind=1) self-contained UpsertStyle + UpsertText + InsertNode template",
+        "warmFlagUsed": false,
+        "hashes": {
+          "schemaHashHex": "0xc4e39d7f",
+          "engineHashHex": "0x7c368f25",
+          "fontProfileHashHex": "0x7dc0ca8d"
+        },
+        "externalRoots": {
+          "wasmRelativePath": "layout-kernel/dist/layout_kernel.wasm",
+          "wasmByteLength": 733959,
+          "wasmSha256": "28cc01e7387ea27a22fe581b456ca1b26e40621e09df467405ce40ef5841c526",
+          "m0aReportRelativePath": "audit/reports/m0a/m0a-results.json",
+          "m0aReportSchemaVersion": "m0a-static-1"
+        },
+        "allM0aTopTemplatesBakedCount": 4,
+        "gameEntryCount": 4,
+        "air1PackageTotal": 5,
+        "air1PackagePassCount": 5,
+        "air1Packages": [
+          {
+            "gameId": "clash-royale",
+            "scope": "per-game",
+            "fileName": "clash-royale.air1",
+            "byteLength": 20292,
+            "componentSlotCount": 28,
+            "placeholderNodeFlagCount": 0,
+            "lk2FrameCount": 11,
+            "expectedFrameCount": 11,
+            "lk2SlotRowCount": 33,
+            "templatesBlobByteLength": 13972,
+            "nodeFlagsPlaceholderClear": true,
+            "perTemplateSlotOwnershipConsistent": true,
+            "hasLk2BlobFlag": true,
+            "hasAllLk2Sections": true,
+            "strideOk": true,
+            "exactFrameCount": true,
+            "m27LoaderValidatePass": true,
+            "baseAir1VerifyCompiledPackagePass": true,
+            "pass": true
+          },
+          {
+            "gameId": "boxhead",
+            "scope": "per-game",
+            "fileName": "boxhead.air1",
+            "byteLength": 27632,
+            "componentSlotCount": 24,
+            "placeholderNodeFlagCount": 0,
+            "lk2FrameCount": 24,
+            "expectedFrameCount": 24,
+            "lk2SlotRowCount": 67,
+            "templatesBlobByteLength": 18780,
+            "nodeFlagsPlaceholderClear": true,
+            "perTemplateSlotOwnershipConsistent": true,
+            "hasLk2BlobFlag": true,
+            "hasAllLk2Sections": true,
+            "strideOk": true,
+            "exactFrameCount": true,
+            "m27LoaderValidatePass": true,
+            "baseAir1VerifyCompiledPackagePass": true,
+            "pass": true
+          },
+          {
+            "gameId": "brick-breaker",
+            "scope": "per-game",
+            "fileName": "brick-breaker.air1",
+            "byteLength": 9044,
+            "componentSlotCount": 11,
+            "placeholderNodeFlagCount": 0,
+            "lk2FrameCount": 8,
+            "expectedFrameCount": 8,
+            "lk2SlotRowCount": 14,
+            "templatesBlobByteLength": 5777,
+            "nodeFlagsPlaceholderClear": true,
+            "perTemplateSlotOwnershipConsistent": true,
+            "hasLk2BlobFlag": true,
+            "hasAllLk2Sections": true,
+            "strideOk": true,
+            "exactFrameCount": true,
+            "m27LoaderValidatePass": true,
+            "baseAir1VerifyCompiledPackagePass": true,
+            "pass": true
+          },
+          {
+            "gameId": "sheep-sheep",
+            "scope": "per-game",
+            "fileName": "sheep-sheep.air1",
+            "byteLength": 2664,
+            "componentSlotCount": 5,
+            "placeholderNodeFlagCount": 0,
+            "lk2FrameCount": 2,
+            "expectedFrameCount": 2,
+            "lk2SlotRowCount": 5,
+            "templatesBlobByteLength": 1186,
+            "nodeFlagsPlaceholderClear": true,
+            "perTemplateSlotOwnershipConsistent": true,
+            "hasLk2BlobFlag": true,
+            "hasAllLk2Sections": true,
+            "strideOk": true,
+            "exactFrameCount": true,
+            "m27LoaderValidatePass": true,
+            "baseAir1VerifyCompiledPackagePass": true,
+            "pass": true
+          },
+          {
+            "gameId": null,
+            "scope": "all-games",
+            "fileName": "all-games-lk2.air1",
+            "byteLength": 57592,
+            "componentSlotCount": 68,
+            "placeholderNodeFlagCount": 0,
+            "lk2FrameCount": 45,
+            "expectedFrameCount": 45,
+            "lk2SlotRowCount": 119,
+            "templatesBlobByteLength": 39715,
+            "nodeFlagsPlaceholderClear": true,
+            "perTemplateSlotOwnershipConsistent": true,
+            "hasLk2BlobFlag": true,
+            "hasAllLk2Sections": true,
+            "strideOk": true,
+            "exactFrameCount": true,
+            "m27LoaderValidatePass": true,
+            "baseAir1VerifyCompiledPackagePass": true,
+            "pass": true
+          }
+        ],
+        "wasmVerification": {
+          "localNodeWasmPass": true,
+          "localDirectFrames": {
+            "totalFrames": 45,
+            "passCount": 45,
+            "failCount": 0,
+            "maxDeltaOverall": 0,
+            "pass": true
+          },
+          "localCombinedAir1": {
+            "totalFrames": 45,
+            "passCount": 45,
+            "failCount": 0,
+            "maxDeltaOverall": 0,
+            "pass": true
+          },
+          "localPerGameAir1": [
+            {
+              "gameId": "clash-royale",
+              "totalFrames": 11,
+              "passCount": 11,
+              "failCount": 0,
+              "maxDeltaOverall": 0,
+              "pass": true
+            },
+            {
+              "gameId": "boxhead",
+              "totalFrames": 24,
+              "passCount": 24,
+              "failCount": 0,
+              "maxDeltaOverall": 0,
+              "pass": true
+            },
+            {
+              "gameId": "brick-breaker",
+              "totalFrames": 8,
+              "passCount": 8,
+              "failCount": 0,
+              "maxDeltaOverall": 0,
+              "pass": true
+            },
+            {
+              "gameId": "sheep-sheep",
+              "totalFrames": 2,
+              "passCount": 2,
+              "failCount": 0,
+              "maxDeltaOverall": 0,
+              "pass": true
+            }
+          ],
+          "remoteLinuxNodeOk": true,
+          "remoteLinuxNodeVersion": "v22.14.0",
+          "remoteCleanedRemote": true,
+          "remotePackages": [
+            {
+              "packageId": "all-games-lk2",
+              "pass": true,
+              "directPass": true,
+              "directPassCount": 45,
+              "directTotalFrames": 45,
+              "directMaxDelta": 0,
+              "air1Pass": true,
+              "air1PassCount": 45,
+              "air1TotalFrames": 45,
+              "air1MaxDelta": 0
+            },
+            {
+              "packageId": "boxhead",
+              "pass": true,
+              "directPass": true,
+              "directPassCount": 24,
+              "directTotalFrames": 24,
+              "directMaxDelta": 0,
+              "air1Pass": true,
+              "air1PassCount": 24,
+              "air1TotalFrames": 24,
+              "air1MaxDelta": 0
+            },
+            {
+              "packageId": "brick-breaker",
+              "pass": true,
+              "directPass": true,
+              "directPassCount": 8,
+              "directTotalFrames": 8,
+              "directMaxDelta": 0,
+              "air1Pass": true,
+              "air1PassCount": 8,
+              "air1TotalFrames": 8,
+              "air1MaxDelta": 0
+            },
+            {
+              "packageId": "clash-royale",
+              "pass": true,
+              "directPass": true,
+              "directPassCount": 11,
+              "directTotalFrames": 11,
+              "directMaxDelta": 0,
+              "air1Pass": true,
+              "air1PassCount": 11,
+              "air1TotalFrames": 11,
+              "air1MaxDelta": 0
+            },
+            {
+              "packageId": "sheep-sheep",
+              "pass": true,
+              "directPass": true,
+              "directPassCount": 2,
+              "directTotalFrames": 2,
+              "directMaxDelta": 0,
+              "air1Pass": true,
+              "air1PassCount": 2,
+              "air1TotalFrames": 2,
+              "air1MaxDelta": 0
+            }
+          ]
+        },
+        "lk2InstanceVerification": {
+          "pass": true,
+          "defaultPool": {
+            "poolTreeKey": "ir:l2:0",
+            "pass": true,
+            "baselineNodeBoxesPreserved": true,
+            "finalHighWater": 19,
+            "externalParentLinksCorrect": true
+          },
+          "secondPool": {
+            "poolTreeKey": "ir:l2:3",
+            "pass": true,
+            "baselineNodeBoxesPreserved": true,
+            "finalHighWater": 11,
+            "externalParentLinksCorrect": true
+          }
+        },
+        "testRunSummary": {
+          "bakerTests": 17,
+          "bakerPass": 17,
+          "bakerFail": 0,
+          "bakerSkipped": 0,
+          "fullAuditTests": 764,
+          "fullAuditPass": 764,
+          "fullAuditFail": 0,
+          "fullAuditSkipped": 0
+        },
+        "manifestCollected": true,
+        "manifestPass": true
+      },
+      "artifacts": [
+        "data/raw/experiments/lk2-prebake/LK2-PREBAKE-REPORT.md?v=8ebb923a24",
+        "data/raw/experiments/lk2-prebake/lk2-prebake-results.json?v=dc2a8ee1a7",
+        "data/raw/experiments/lk2-prebake/manifest.json?v=264873abc8"
+      ],
+      "caveats": [
+        "外部根依赖只读基线：验证依赖外部只读 typora 仓库的 layout_kernel/dist/layout_kernel.wasm（源记录 bytes=733959，sha256=28cc01e7387ea27a22fe581b456ca1b26e40621e09df467405ce40ef5841c526）与只读游戏源码（AUDIT_GAMES_ROOT）、M0a 报告；看板仅展示源报告落盘结果，不在看板内重跑 wasm。",
+        "本验证全程为纯 Node + WebAssembly（browserLaunchedAtAll=false），不测量浏览器帧预算或 M1 浏览器硬门；预烘焙盒差为 0 也是因为两臂传入完全相同的离线 TextBundle 文本度量。",
+        "二进制未内嵌看板：共 5 个 .air1 产物仅记录字节数与 sha256/校验结论，看板 data/raw 只收录 JSON 与 Markdown 文本，不复制 bin/ 下 .air1 二进制。",
+        "compileAir1Package / verifyCompiledPackage 的 EMIT_SECTION_ORDER 与 src/ir-loader 的 SECTION_LAYOUTS 尚未原生登记 0x0011–0x0013（loader 按未知段宽容忽略，不校验 LK2 stride）；本报告产物为基础包编译后再合并三段，运行期解码使用 baker 自带 decodeLk2Sections / mountPrebakedTemplateOnLk2Session。",
+        "烘焙内容仅为各 templateSourceId 的 default 静态初始拓扑变体；动态 variantKey / 运行时 class 拓扑差异需 statePatch 或显式变体表覆盖。离线 tree_key 固定 7 字节占位 'ir:l2:_'，不等长自定义池 key 会被拒绝。基础包 SEC_SLOTS 的 fieldByteOffsetInInstanceBlock 为类型视图顺序占位偏移，尚未接 field-mapper 实例字段映射。"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/lk2-prebake/LK2-PREBAKE-REPORT.md",
+          "sha256": "8ebb923a24eb3e88d58c8974d099b7fbfb827ba5ab0fe80ddf6968e091d49bed",
+          "raw": "data/raw/experiments/lk2-prebake/LK2-PREBAKE-REPORT.md?v=8ebb923a24"
+        },
+        {
+          "sourceRel": "../audit/reports/lk2-prebake/lk2-prebake-results.json",
+          "sha256": "dc2a8ee1a73f5e7e3ce36a0d5a28c86dea0d1109e3ae0003448777d10cb79fbb",
+          "raw": "data/raw/experiments/lk2-prebake/lk2-prebake-results.json?v=dc2a8ee1a7"
+        },
+        {
+          "sourceRel": "../audit/reports/lk2-prebake/manifest.json",
+          "sha256": "264873abc87184c755c2c49c53b78dbd5c39f51b3b5c9209d8145214848026fe",
+          "raw": "data/raw/experiments/lk2-prebake/manifest.json?v=264873abc8"
+        }
+      ]
+    },
+    {
+      "id": "state-patches-bake",
+      "name": "statePatch 离线字段差分与幂等覆盖烘焙（M50）",
+      "status": "prototype-measured",
+      "summary": "statePatch 离线字段差分与幂等覆盖烘焙（M50）：5 个真实游戏 CSS 夹具、状态组合 60 个；覆盖全部可变字段终值（含缺失字段回填基准默认值），非链式差分；不变量自检：幂等随机序列 25000 条 / 应用 136480 次，失配总数=0（allIdempotencyPass=true）；Chrome getComputedStyle 反向自检 60 状态 / 416 字段，通过率=1；M14 applySlotOps 对拍 60000 对（blocksByteIdentical 全过=true）；AIR1 状态补丁：全部 verifyCompiledPackageValid=true，16B entry stride（dirStride/opsStride=16），5 个夹具 AIR1 合计 35420 B（二进制未内嵌看板）；skippedPropertiesSummary 共 15 类未支持/跳过属性（其中随状态变化的 3 类：多层渐变 background-image、box-shadow、filter 参数纹理等），如实列出原因。",
+      "metrics": {
+        "schema": "audit.state-patches-results/v1",
+        "totals": {
+          "fixtureCount": 5,
+          "totalCombinations": 60,
+          "totalRandomSequences": 25000,
+          "totalSequenceApplications": 136480,
+          "totalReverseCheckedStates": 60,
+          "totalReverseComparedFields": 416,
+          "overallChromeReversePassRate": 1,
+          "hotPathOracleComparedPairs": 60000
+        },
+        "invariants": {
+          "idempotentMutableFullCoverage": true,
+          "missingFieldFallback": "base default (explicit overwrite of every mutable field in every patch)",
+          "patchStrideBytes": 16,
+          "dirtyClassBits": {
+            "LAYOUT": "bit0=1",
+            "GEOM": "bit1=2",
+            "FIELD": "bit2=4"
+          }
+        },
+        "fixtureCount": 5,
+        "skippedPropertyCount": 15,
+        "skippedVaryingPropertyCount": 3,
+        "skippedPropertiesSummary": [
+          {
+            "property": "background-image",
+            "variesAcrossStates": true,
+            "fixtureCount": 3,
+            "varyingFixtureCount": 3,
+            "reason": "多层 radial/linear-gradient 与 color-mix stop 需离线预烘进参数数据纹理行（02 §5.3/§6.2 paramRow），本 baker 不做渐变 stop 光栅参数烘焙，参数行号未建表前跳过"
+          },
+          {
+            "property": "bottom",
+            "variesAcrossStates": false,
+            "fixtureCount": 1,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'auto'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "box-shadow",
+            "variesAcrossStates": true,
+            "fixtureCount": 3,
+            "varyingFixtureCount": 3,
+            "reason": "多层 box-shadow 与 0 0 0 Npx 外扩环需独立阴影子实例或阴影纹理句柄（02 §5.3），单实例 V_COLOR 不足以无歧义表达，跳过"
+          },
+          {
+            "property": "column-gap",
+            "variesAcrossStates": false,
+            "fixtureCount": 4,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'normal'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "filter",
+            "variesAcrossStates": true,
+            "fixtureCount": 3,
+            "varyingFixtureCount": 3,
+            "reason": "filter: grayscale()/brightness() 颜色矩阵需预烘进 T_PARAM.filterParamRow 参数纹理行（02 §5.3，docs/08 filter 已知边界），本 baker 未建 filter 行表，跳过"
+          },
+          {
+            "property": "gap",
+            "variesAcrossStates": false,
+            "fixtureCount": 4,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'normal'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "left",
+            "variesAcrossStates": false,
+            "fixtureCount": 1,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'auto'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "letter-spacing",
+            "variesAcrossStates": false,
+            "fixtureCount": 4,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'normal'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "max-height",
+            "variesAcrossStates": false,
+            "fixtureCount": 5,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'none'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "max-width",
+            "variesAcrossStates": false,
+            "fixtureCount": 5,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'none'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "min-height",
+            "variesAcrossStates": false,
+            "fixtureCount": 2,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'auto'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "min-width",
+            "variesAcrossStates": false,
+            "fixtureCount": 2,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'auto'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "right",
+            "variesAcrossStates": false,
+            "fixtureCount": 1,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'auto'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "row-gap",
+            "variesAcrossStates": false,
+            "fixtureCount": 4,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'normal'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          },
+          {
+            "property": "top",
+            "variesAcrossStates": false,
+            "fixtureCount": 1,
+            "varyingFixtureCount": 0,
+            "reason": "该属性在本夹具所有状态间保持不变（静态关键字属性，已排除出可变字段全集）；Chrome getComputedStyle 在该夹具下返回非 px 关键字 'auto'，纯 px f32 字段无法无损表示（避免与 0px 混淆导致 LAYOUT 跳变误判）"
+          }
+        ],
+        "idempotencyMismatchesTotal": 0,
+        "allIdempotencyPass": true,
+        "allChromeReversePass": true,
+        "allHotPathOracleMatch": true,
+        "allAir1VerifyPass": true,
+        "totalAir1Bytes": 35420,
+        "fixtures": [
+          {
+            "id": "clash-royale-slot-card",
+            "game": "clash-royale",
+            "combinationCount": 12,
+            "mutableFieldCount": 6,
+            "staticExcludedCount": 36,
+            "idempotency": {
+              "randomSequences": 5000,
+              "sequenceApplications": 27296,
+              "mismatches": 0,
+              "passRate": 1
+            },
+            "chromeComputedReverseCheck": {
+              "totalStates": 12,
+              "passedStates": 12,
+              "totalComparedFields": 72,
+              "passRate": 1,
+              "allThreePathsByteIdentical": true
+            },
+            "hotPathVsM14Oracle": {
+              "comparedPairs": 12000,
+              "blocksByteIdentical": true,
+              "dirtyCoverageIdentical": true
+            },
+            "air1": {
+              "byteLength": 6476,
+              "statePatchCount": 12,
+              "opsElementCount": 276,
+              "dirStride": 16,
+              "opsStride": 16,
+              "verifyCompiledPackageValid": true
+            }
+          },
+          {
+            "id": "clash-royale-hand-card",
+            "game": "clash-royale",
+            "combinationCount": 12,
+            "mutableFieldCount": 7,
+            "staticExcludedCount": 34,
+            "idempotency": {
+              "randomSequences": 5000,
+              "sequenceApplications": 27296,
+              "mismatches": 0,
+              "passRate": 1
+            },
+            "chromeComputedReverseCheck": {
+              "totalStates": 12,
+              "passedStates": 12,
+              "totalComparedFields": 84,
+              "passRate": 1,
+              "allThreePathsByteIdentical": true
+            },
+            "hotPathVsM14Oracle": {
+              "comparedPairs": 12000,
+              "blocksByteIdentical": true,
+              "dirtyCoverageIdentical": true
+            },
+            "air1": {
+              "byteLength": 6680,
+              "statePatchCount": 12,
+              "opsElementCount": 288,
+              "dirStride": 16,
+              "opsStride": 16,
+              "verifyCompiledPackageValid": true
+            }
+          },
+          {
+            "id": "clash-royale-slot-card-toggle-children",
+            "game": "clash-royale",
+            "combinationCount": 12,
+            "mutableFieldCount": 6,
+            "staticExcludedCount": 36,
+            "idempotency": {
+              "randomSequences": 5000,
+              "sequenceApplications": 27296,
+              "mismatches": 0,
+              "passRate": 1
+            },
+            "chromeComputedReverseCheck": {
+              "totalStates": 12,
+              "passedStates": 12,
+              "totalComparedFields": 84,
+              "passRate": 1,
+              "allThreePathsByteIdentical": true
+            },
+            "hotPathVsM14Oracle": {
+              "comparedPairs": 12000,
+              "blocksByteIdentical": true,
+              "dirtyCoverageIdentical": true
+            },
+            "air1": {
+              "byteLength": 7288,
+              "statePatchCount": 12,
+              "opsElementCount": 324,
+              "dirStride": 16,
+              "opsStride": 16,
+              "verifyCompiledPackageValid": true
+            }
+          },
+          {
+            "id": "boxhead-seg-button",
+            "game": "boxhead",
+            "combinationCount": 8,
+            "mutableFieldCount": 8,
+            "staticExcludedCount": 29,
+            "idempotency": {
+              "randomSequences": 5000,
+              "sequenceApplications": 27296,
+              "mismatches": 0,
+              "passRate": 1
+            },
+            "chromeComputedReverseCheck": {
+              "totalStates": 8,
+              "passedStates": 8,
+              "totalComparedFields": 64,
+              "passRate": 1,
+              "allThreePathsByteIdentical": true
+            },
+            "hotPathVsM14Oracle": {
+              "comparedPairs": 8000,
+              "blocksByteIdentical": true,
+              "dirtyCoverageIdentical": true
+            },
+            "air1": {
+              "byteLength": 5664,
+              "statePatchCount": 8,
+              "opsElementCount": 232,
+              "dirStride": 16,
+              "opsStride": 16,
+              "verifyCompiledPackageValid": true
+            }
+          },
+          {
+            "id": "boxhead-btn-variant",
+            "game": "boxhead",
+            "combinationCount": 16,
+            "mutableFieldCount": 7,
+            "staticExcludedCount": 37,
+            "idempotency": {
+              "randomSequences": 5000,
+              "sequenceApplications": 27296,
+              "mismatches": 0,
+              "passRate": 1
+            },
+            "chromeComputedReverseCheck": {
+              "totalStates": 16,
+              "passedStates": 16,
+              "totalComparedFields": 112,
+              "passRate": 1,
+              "allThreePathsByteIdentical": true
+            },
+            "hotPathVsM14Oracle": {
+              "comparedPairs": 16000,
+              "blocksByteIdentical": true,
+              "dirtyCoverageIdentical": true
+            },
+            "air1": {
+              "byteLength": 9312,
+              "statePatchCount": 16,
+              "opsElementCount": 448,
+              "dirStride": 16,
+              "opsStride": 16,
+              "verifyCompiledPackageValid": true
+            }
+          }
+        ]
+      },
+      "artifacts": [
+        "data/raw/experiments/state-patches/STATE-PATCHES-REPORT.md?v=0b2eb43a78",
+        "data/raw/experiments/state-patches/state-patches-results.json?v=3d7a4990ae"
+      ],
+      "caveats": [
+        "100% 自检通过严格限定于已映射且列入 mutableFieldNames 的实例字段集合（及显式子 TextSlot 颜色槽），不外推为全部 CSS 属性或全渲染管线像素等价；随状态变化但仍跳过的属性（background-image、box-shadow、filter）需参数纹理行或独立阴影子实例等后续机制。",
+        "过渡动画在采集中注入 transition:none!important / animation:none!important 取停稳终值；CSS transition 中点语义属槽位过渡状态机（transitionSpecId），不在本 baker 瞬时目标字段覆盖范围。",
+        "field-mapper（M48）未合入本报告生成时分支基线，字段布局使用 tools/state-baker/field-plan.mjs 内置纯 JS 转换表。",
+        "浏览器采集在腾讯云 audit-tencent 远端 Chromium 140 经 audit-with-browser-lock 串行锁执行（正确性自检，非 M1/M2 帧时序达标窗）；data/raw 仅收录 state-patches-results.json 与 Markdown 报告，不复制 air1/ 下二进制或额外 computed 中间 JSON。"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/state-patches/STATE-PATCHES-REPORT.md",
+          "sha256": "0b2eb43a785464bc2c2e4bc189d43efaa12ad04336d1d13f708e05c1f7e11f68",
+          "raw": "data/raw/experiments/state-patches/STATE-PATCHES-REPORT.md?v=0b2eb43a78"
+        },
+        {
+          "sourceRel": "../audit/reports/state-patches/state-patches-results.json",
+          "sha256": "3d7a4990ae63a14da872bc6e997e13f9c8c11cb2f06757b938107fbac55ba4c6",
+          "raw": "data/raw/experiments/state-patches/state-patches-results.json?v=3d7a4990ae"
+        }
+      ]
+    },
+    {
+      "id": "font-bake-metrics",
+      "name": "离线字体 advance / kern 预烘与 metricsRev 自检",
+      "status": "prototype-measured",
+      "summary": "离线字体 advance / kern 预烘与 metricsRev 自检：overallPass=true（allWidthPass=true、allGenerationPass=true）；records 共 15 条烘焙记录（对应 .fbm1 文件 15 个），记录级 checks.pass 通过 15/15；入选字符 200 条随机串最大误差 maxErrorAcrossAllRecordsPx=0.00018310546875 px（硬门 ≤0.5px）、最大 p95=0.0001220703125 px；对比 5000 条独立压力串：最大 max=4 px（非硬门附加项，含稀有通用标点上下文回退切换）；单字体入选码位 1410 起、剔除上下文不稳定码位最多 98 个；.fbm1 产物总体积 631708 B（616.902 KB，二进制未内嵌看板，仅收 JSON/MD/manifest 文本）。",
+      "metrics": {
+        "schema": "audit.font-bake-results/v1",
+        "summary": {
+          "allWidthPass": true,
+          "allGenerationPass": true,
+          "maxErrorAcrossAllRecordsPx": 0.00018310546875,
+          "maxP95AcrossAllRecordsPx": 0.0001220703125
+        },
+        "totals": {
+          "fileCount": 15,
+          "totalBytes": 631708,
+          "totalKB": 616.902,
+          "allWidthPass": true,
+          "allGenerationPass": true,
+          "overallPass": true
+        },
+        "recordCount": 15,
+        "recordPassCount": 15,
+        "widthPassRecordCount": 15,
+        "generationPassRecordCount": 15,
+        "allChecksPass": true,
+        "maxStress5000MaxPx": 4,
+        "minAdvanceCount": 1410,
+        "maxExcludedCodePointCount": 98,
+        "manifest": {
+          "present": true,
+          "formatMagic": "FBM1",
+          "manifestFileCount": 15,
+          "charsetCandidateCodePointCount": 1508,
+          "charsetSelectedCodePointCount": 1508,
+          "samplingRandomSampleCount": 200,
+          "maxWidthErrorThresholdPx": 0.5,
+          "metricsRevInitial": 1
+        },
+        "records": [
+          {
+            "id": "dejavu-sans-12px",
+            "fontKeyId": 2207588334,
+            "advanceCount": 1460,
+            "excludedCodePointCount": 48,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0,
+              "max": 0,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 174,
+            "naiveAdvanceOnlyMaxPx": 1.65234375,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0,
+              "max": 0.22265625
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "dejavu-sans-14px",
+            "fontKeyId": 2805199662,
+            "advanceCount": 1460,
+            "excludedCodePointCount": 48,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0,
+              "max": 0,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 174,
+            "naiveAdvanceOnlyMaxPx": 1.927734375,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0,
+              "max": 1
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "dejavu-sans-16px",
+            "fontKeyId": 3846582200,
+            "advanceCount": 1460,
+            "excludedCodePointCount": 48,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0,
+              "max": 0,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 174,
+            "naiveAdvanceOnlyMaxPx": 2.203125,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0,
+              "max": 0.296875
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "dejavu-sans-18px",
+            "fontKeyId": 1526110611,
+            "advanceCount": 1460,
+            "excludedCodePointCount": 48,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0.000091552734375,
+              "max": 0.0001220703125,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0.0000152587890625,
+            "targetWidthCount": 174,
+            "naiveAdvanceOnlyMaxPx": 2.478515625,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0.0000762939453125,
+              "max": 1
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "dejavu-sans-24px",
+            "fontKeyId": 1705750091,
+            "advanceCount": 1460,
+            "excludedCodePointCount": 48,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0.0001220703125,
+              "max": 0.00018310546875,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0.0000762939453125,
+            "targetWidthCount": 174,
+            "naiveAdvanceOnlyMaxPx": 3.304656982421875,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0.0001220703125,
+              "max": 0.4452362060546875
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "noto-sans-cjk-sc-12px",
+            "fontKeyId": 2452614412,
+            "advanceCount": 1418,
+            "excludedCodePointCount": 90,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0.0000152587890625,
+              "max": 0.000030517578125,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 174,
+            "naiveAdvanceOnlyMaxPx": 0.623992919921875,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0.0000152587890625,
+              "max": 0.0000457763671875
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "noto-sans-cjk-sc-14px",
+            "fontKeyId": 3355591112,
+            "advanceCount": 1418,
+            "excludedCodePointCount": 90,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0.0000152587890625,
+              "max": 0.0000457763671875,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 174,
+            "naiveAdvanceOnlyMaxPx": 2,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0.0000152587890625,
+              "max": 3
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "noto-sans-cjk-sc-16px",
+            "fontKeyId": 758979490,
+            "advanceCount": 1418,
+            "excludedCodePointCount": 90,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0.0000152587890625,
+              "max": 0.0000457763671875,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 174,
+            "naiveAdvanceOnlyMaxPx": 0.832000732421875,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0.0000152587890625,
+              "max": 0.0000457763671875
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "noto-sans-cjk-sc-18px",
+            "fontKeyId": 748228713,
+            "advanceCount": 1416,
+            "excludedCodePointCount": 92,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0.000091552734375,
+              "max": 0.0001373291015625,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0.000030517578125,
+            "targetWidthCount": 174,
+            "naiveAdvanceOnlyMaxPx": 0.26995849609375,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0.000091552734375,
+              "max": 0.00018310546875
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "noto-sans-cjk-sc-24px",
+            "fontKeyId": 3638946893,
+            "advanceCount": 1410,
+            "excludedCodePointCount": 98,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0.0001220703125,
+              "max": 0.0001678466796875,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0.0001220703125,
+            "targetWidthCount": 174,
+            "naiveAdvanceOnlyMaxPx": 0.527984619140625,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0.0001068115234375,
+              "max": 0.0002288818359375
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "dejavu-sans-mono-12px",
+            "fontKeyId": 3353477966,
+            "advanceCount": 1476,
+            "excludedCodePointCount": 32,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0,
+              "max": 0,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 223,
+            "naiveAdvanceOnlyMaxPx": 0,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0,
+              "max": 2
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "dejavu-sans-mono-14px",
+            "fontKeyId": 2314953486,
+            "advanceCount": 1476,
+            "excludedCodePointCount": 32,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0,
+              "max": 0,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 223,
+            "naiveAdvanceOnlyMaxPx": 0,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0,
+              "max": 3
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "dejavu-sans-mono-16px",
+            "fontKeyId": 1819051288,
+            "advanceCount": 1471,
+            "excludedCodePointCount": 37,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0,
+              "max": 0,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 223,
+            "naiveAdvanceOnlyMaxPx": 0,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0,
+              "max": 0
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "dejavu-sans-mono-18px",
+            "fontKeyId": 3824322675,
+            "advanceCount": 1476,
+            "excludedCodePointCount": 32,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0,
+              "max": 0,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 223,
+            "naiveAdvanceOnlyMaxPx": 0,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0,
+              "max": 3
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          },
+          {
+            "id": "dejavu-sans-mono-24px",
+            "fontKeyId": 2568333227,
+            "advanceCount": 1476,
+            "excludedCodePointCount": 32,
+            "candidateCodePointCount": 1508,
+            "widthError": {
+              "count": 200,
+              "p95": 0,
+              "max": 0,
+              "thresholdPx": 0.5,
+              "pass": true
+            },
+            "targetWidthMaxPx": 0,
+            "targetWidthCount": 223,
+            "naiveAdvanceOnlyMaxPx": 0,
+            "stress5000": {
+              "count": 5000,
+              "p95": 0,
+              "max": 4
+            },
+            "checks": {
+              "generationPass": true,
+              "widthPass": true,
+              "binaryDeterministic": true,
+              "referenceProbeChangeAltersHash": true,
+              "pass": true
+            }
+          }
+        ]
+      },
+      "artifacts": [
+        "data/raw/experiments/font-bake/font-bake-manifest.json?v=5cb8622e49",
+        "data/raw/experiments/font-bake/FONT-BAKE-REPORT.md?v=f0c65d3957",
+        "data/raw/experiments/font-bake/font-bake-results.json?v=1968c190e5"
+      ],
+      "caveats": [
+        "二进制未内嵌看板：15 个左右（以 totals.fileCount 实读为准，本报告为 15 个）.fbm1 预烘字体度量文件未复制进 data/raw，看板只链接 font-bake-results.json、font-bake-manifest.json 与 FONT-BAKE-REPORT.md。",
+        "证据性质：宽度误差、代次自检、字符集与体积为远端 Chromium 140（腾讯云 audit-tencent 串行锁内、DPR=1）【实测】；但 M1 启动 ~2ms 抽样校验在目标真机 / Windows 上的命中率仍属【未证实待验】，本报告不替代 M1 真机启动硬门。",
+        "上下文稳定性边界：Common-script 通用标点（如 … U+2026）等在 Canvas 中步进宽度随相邻字符 script 变化，烘焙器将偏离 advance+kern 超过 0.001px 的不稳定码位剔除出预烘表；未收录 codePoint 在 AdvanceCache 中默认显式 miss（返回 undefined）交由上层 measureText/字级缓存回退，未收录 kern pair 回退 0。",
+        "letterSpacing 边界：advance0 与 kern 均在 letterSpacing=\"0px\" 下测得；非零 letterSpacing 下 Chrome Canvas 的 OpenType tracking 会削弱拉丁 kern，需精确亚像素时建议走字级缓存按需测量。默认使用无损 f32 存储（可选 1/256px i16 量化本批未启用）。"
+      ],
+      "artifactSources": [
+        {
+          "sourceRel": "../audit/reports/font-bake/font-bake-manifest.json",
+          "sha256": "5cb8622e49b3e4554f1ece09e08924614adff8529c99bbe507e87f3abec2c241",
+          "raw": "data/raw/experiments/font-bake/font-bake-manifest.json?v=5cb8622e49"
+        },
+        {
+          "sourceRel": "../audit/reports/font-bake/FONT-BAKE-REPORT.md",
+          "sha256": "f0c65d3957680c284af34822b43ad2e101fda493954a4d9417812dbac999e2b3",
+          "raw": "data/raw/experiments/font-bake/FONT-BAKE-REPORT.md?v=f0c65d3957"
+        },
+        {
+          "sourceRel": "../audit/reports/font-bake/font-bake-results.json",
+          "sha256": "1968c190e5d4aea8617fc0d23ac3baec30385e2e586e8fe9ec877bf37a542af9",
+          "raw": "data/raw/experiments/font-bake/font-bake-results.json?v=1968c190e5"
+        }
+      ]
     }
   ]
 }

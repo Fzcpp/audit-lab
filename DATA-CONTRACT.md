@@ -20,7 +20,24 @@ data/
       ├─ m1/batch-prototype/dpr1/fixture.png ...（保留 m1 下相对子路径的 PNG/JPG）
       ├─ mountir/...      （reports/mountir/ 下的 MD/JSON/PNG/JPG，保留相对路径）
       ├─ divergences/results.json
-      └─ baseline/c8b2f04-four-blocks.json
+      ├─ baseline/c8b2f04-four-blocks.json
+      ├─ dom-p0/              可选：仅当 dom-p0-results.json 存在时写入（JSON + MD）
+      │  ├─ dom-p0-results.json
+      │  └─ DOM-P0-DIFF-REPORT.md
+      ├─ gl-gate/             可选：仅当 gl-gate-verify.json 存在时写入（JSON + MD）
+      │  ├─ gl-gate-verify.json
+      │  └─ GL-GATE-VERIFY-REPORT.md
+      ├─ lk2-prebake/         可选：仅当 lk2-prebake-results.json 存在时写入（仅 JSON/MD，不含 bin/*.air1）
+      │  ├─ lk2-prebake-results.json
+      │  ├─ manifest.json     （若源 manifest.json 存在则一并收录）
+      │  └─ LK2-PREBAKE-REPORT.md
+      ├─ state-patches/       可选：仅当 state-patches-results.json 存在时写入（仅 JSON + MD，不含 air1/ 二进制与 computed 中间 JSON）
+      │  ├─ state-patches-results.json
+      │  └─ STATE-PATCHES-REPORT.md
+      └─ font-bake/           可选：仅当 font-bake-results.json 存在时写入（仅 JSON/MD，不含 *.fbm1 二进制）
+         ├─ font-bake-results.json
+         ├─ font-bake-manifest.json（若源 manifest 存在则一并收录）
+         └─ FONT-BAKE-REPORT.md
 ```
 
 - `data/` 由 `npm run refresh` 全量重建（先清空再写入）；**不要手改**，改收集器后重跑。
@@ -56,9 +73,12 @@ data/
 | `phases` | array | 阶段概览，固定顺序 `M0a`、`M0b`、`M1`、`M2`、`M3`，详见 §4 |
 | `m0a` | object | M0a 静态组件模板审计数据，详见 §5 |
 | `m0b` | object（可选） | M0b 运行时采样汇总节点，**仅当 `reports/` 下发现任意受支持的额外报告源时出现**，详见 §6.2 |
-| `experiments` | array | 实验记录数组：无任何额外报告源时为 `[]`；有额外报告源时固定列出统一清单中的条目（`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype`、`text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary`），并按存在性追加可选条目 `divergences-live-results`、`m0b-four-blocks-baseline`，详见 §6.1 |
+| `experiments` | array | 实验记录数组：无任何额外报告源时为 `[]`；有额外报告源时固定列出统一清单中的条目（`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype`、`text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary`），并按存在性追加可选条目 `divergences-live-results`、`m0b-four-blocks-baseline` 与新增 5 条可选条目 `dom-p0-bridge-diff`、`gl-counter-gate-verify`、`lk2-prebake-sections`、`state-patches-bake`、`font-bake-metrics`（源 JSON 存在才追加、缺失跳过），完整 `../audit` 下共 13 条，详见 §6.1 |
 
-**向后兼容铁律（字节一致）**：当 audit 根下**不存在**下列任一文件/目录时（`reports/m0b/runtime-clash-royale.json`、`runtime-boxhead.json`、`M0B-RUNTIME-REPORT.md`，`reports/m1/BATCH-PROTOTYPE-REPORT.md`、`batch-prototype.json`，`reports/mountir/` 或 `reports/mountir/mountir-results.json`，`reports/divergences/results.json`，`reports/baseline/c8b2f04-four-blocks.json`，`reports/text-pixel-gate/text-pixel-gate-results.json` 或 `TEXT-PIXEL-GATE-REPORT.md`，`reports/remote-verify/linux-chromium-results.json` 或 `REMOTE-VERIFY-REPORT.md`，`reports/ms1/ms1-audit-results.json` 或 `MS1-AUDIT-REPORT.md`），`report.json` 输出与改造前 M0a-only 版本**逐字节完全一致**：不出现 `m0b` 键，`experiments` 为 `[]`，`phases` 不附加 `evidenceStatus` / `evidenceSummary` / `experimentIds`，`status` 保持 `["done","pending","pending","pending","pending"]`。
+**向后兼容铁律（字节一致）**：当 audit 根下**不存在**下列任一文件/目录时（`reports/m0b/runtime-clash-royale.json`、`runtime-boxhead.json`、`M0B-RUNTIME-REPORT.md`，`reports/m1/BATCH-PROTOTYPE-REPORT.md`、`batch-prototype.json`，`reports/mountir/` 或 `reports/mountir/mountir-results.json`，`reports/divergences/results.json`，`reports/baseline/c8b2f04-four-blocks.json`，`reports/text-pixel-gate/text-pixel-gate-results.json` 或 `TEXT-PIXEL-GATE-REPORT.md`，`reports/remote-verify/linux-chromium-results.json` 或 `REMOTE-VERIFY-REPORT.md`，`reports/ms1/ms1-audit-results.json` 或 `MS1-AUDIT-REPORT.md`，以及新增 5 个可选实验各自的源 JSON：`reports/dom-p0/dom-p0-results.json`、`reports/gl-gate/gl-gate-verify.json`、`reports/lk2-prebake/lk2-prebake-results.json`、`reports/state-patches/state-patches-results.json`、`reports/font-bake/font-bake-results.json`），`report.json` 输出与改造前 M0a-only 版本**逐字节完全一致**：不出现 `m0b` 键，`experiments` 为 `[]`，`phases` 不附加 `evidenceStatus` / `evidenceSummary` / `experimentIds`，`status` 保持 `["done","pending","pending","pending","pending"]`。
+
+- 新增 5 条可选实验**只由各自源 JSON 文件触发**（与 `divergences-live-results` 一致）：仅有对应目录（空目录）、仅有 `.md`、或仅有 `.fbm1` / `.air1` 二进制时**不会**触发追加，也不会打破上述 M0a-only 字节一致。
+- 新增 5 条均为**独立可选追加项**：源 JSON 存在才追加、缺失直接跳过（不生成 `pending` 占位项）；已有其他报告源存在但缺失这 5 个源 JSON 时，`experiments` 保持原有条目不变。若这 5 个源 JSON 已存在但内容不是合法 JSON 或顶层不是对象，`refresh` 按 §6.3 抛明确中文错误并非零退出。
 
 ## 3. `source`（来源块）
 
@@ -100,6 +120,7 @@ M0a 当前为 `done`（4 游戏 / 47 赋值点 / 45 模板组 / 统一门 `conti
 
 - **M0b**：关联 `experiments` 中 `phase === "M0b"` 的项。当所有关联项均 `prototype-measured` 时 `evidenceStatus: "measured"`（含 `m0b-four-blocks-baseline` 时其也必须已到位）；部分关联项有实测或附件时为 `"partial"`；无关联证据时不写 `evidenceStatus`。
 - **M1**：关联 `experiments` 中所有 `phase === "M1"` 的实验（统一清单内为 `m1-batch-prototype`、`m1-mountir-prototype`、`text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary`）。当所有关联项均 `prototype-measured`（数据文件到位且对应实验数据判定通过）时 `evidenceStatus: "measured"`；仅部分实测或只有部分附件时为 `"partial"`；全缺时不写 `evidenceStatus`（关联实验项本身仍标 `pending`）。`evidenceStatus: "measured"` 只表示实验源数据文件齐备，**不表示 M1 里程碑硬门通过**，`phases[].status` 保持 `"pending"`。
+- **跨阶段 / 独立子项证据不绑定 `phase`**：与 `divergences-live-results` 一致，新增 5 条（`dom-p0-bridge-diff`、`gl-counter-gate-verify`、`lk2-prebake-sections`、`state-patches-bake`、`font-bake-metrics`）**一律不写 `phase` 字段**。它们覆盖 M0b/M1/M2 多个阶段的前置机制验证（DOM P0 行为、GL 计数包装器自检、LK2 预烘焙、statePatch 烘焙、字体度量预烘焙），不归属于单一阶段门，因此不会进入 M0b 或 M1 的 `experimentIds`，也不会把 M0b / M1 现有的 `evidenceStatus: "measured"` 改为 `"partial"`。
 
 ## 5. `m0a`（M0a 静态审计数据）
 
@@ -143,14 +164,14 @@ M0a 当前为 `done`（4 游戏 / 47 赋值点 / 45 模板组 / 统一门 `conti
 
 ## 6. 后续扩展（M0b / M1 / 可选报告源）
 
-收集器 `tools/lib/extra-reports.mjs` 只扫描固定白名单路径（不递归扫描整个 `reports/`）。只要其中任一白名单源文件（或 `reports/mountir/` 目录）存在，就产出 `experiments`：统一清单中的 6 项（`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype` 与后增的 `text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary`）恒定列出——已存在的源 JSON 提取实测数据，未产出的标 `status: "pending"` 并在 `summary` 写明「未运行/待实测」；另有 2 项独立可选源（`divergences-live-results`、`m0b-four-blocks-baseline`）沿用「源 JSON 存在才追加、缺失跳过」规则。当前真实完整 `../audit` 下 `experiments` 共 **8 条**。没有任何白名单源时，输出与 §2 所述 M0a-only 完全一致。
+收集器 `tools/lib/extra-reports.mjs` 只扫描固定白名单路径（不递归扫描整个 `reports/`）。只要其中任一白名单源文件（或 `reports/mountir/` 目录，或新增 5 条源 JSON 之一）存在，就产出 `experiments`：统一清单中的 6 项（`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype` 与后增的 `text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary`）恒定列出——已存在的源 JSON 提取实测数据，未产出的标 `status: "pending"` 并在 `summary` 写明「未运行/待实测」；另有 7 项独立可选源（`divergences-live-results`、`m0b-four-blocks-baseline`，以及新增的 `dom-p0-bridge-diff`、`gl-counter-gate-verify`、`lk2-prebake-sections`、`state-patches-bake`、`font-bake-metrics`）沿用「源 JSON 存在才追加、缺失跳过」规则。当前真实完整 `../audit` 下 `experiments` 共 **13 条**（原 8 条 + 新增 5 条可选实验），新增 5 条追加在数组末尾。没有任何白名单源时，输出与 §2 所述 M0a-only 完全一致。
 
 ### 6.1 `experiments` 数组项结构
 
 | 字段 | 类型 | 语义 |
 | --- | --- | --- |
-| `id` | string | 稳定唯一标识：`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype`、`divergences-live-results`、`m0b-four-blocks-baseline`、`text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary` |
-| `phase` | string（可选） | 对应 `phases[].id`（`"M0b"` / `"M1"`；`divergences-live-results` 跨基线缺陷复现，不绑定单一阶段，不写 `phase`） |
+| `id` | string | 稳定唯一标识：`m0b-runtime-sampling`、`m1-batch-prototype`、`m1-mountir-prototype`、`divergences-live-results`、`m0b-four-blocks-baseline`、`text-pixel-l1-gate`、`remote-linux-chromium-verify`、`ms1-six-gate-summary`、`dom-p0-bridge-diff`、`gl-counter-gate-verify`、`lk2-prebake-sections`、`state-patches-bake`、`font-bake-metrics` |
+| `phase` | string（可选） | 对应 `phases[].id`（`"M0b"` / `"M1"`；`divergences-live-results` 跨基线缺陷复现，以及新增的 5 条跨阶段前置机制验证 `dom-p0-bridge-diff`、`gl-counter-gate-verify`、`lk2-prebake-sections`、`state-patches-bake`、`font-bake-metrics` 均不绑定单一阶段，不写 `phase`） |
 | `name` | string | 中文实验名 |
 | `status` | string | `"prototype-measured"` \| `"pending"`（沿用任务约定的取值；表示该实验原型/采样数据是否齐备，**不**等同于阶段门禁通过） |
 | `summary` | string | 中文摘要，含真实核心数字；`pending` 时明确包含「未运行/待实测」与缺失源文件路径 |
@@ -207,10 +228,40 @@ M0a 当前为 `done`（4 游戏 / 47 赋值点 / 45 模板组 / 统一门 `conti
    - `status`：源 JSON 存在且可提取六闸状态时为 `"prototype-measured"`（表示报告已收集，非六闸全部 pass）；缺失为 `"pending"` 并写明「未运行/待实测」。
    - `metrics`：`gateStatuses`（`gate1`–`gate6` 各自的源 `status` 原值）、`passGateCount`/`totalGateCount`、`ms1DataFlowScenariosPass`、`m34WindowValid` 及各闸关键指标（`gate1` 运行时 `node:` 导入数、`gate2` crate 测试计数、`gate3` 场景 A–D 布尔与 `l2Mode`、`gate4` `pixelGates`/`divergences`/`goldenSelftest` 关键结论、`gate5` `knownUnmetCount` 与 `pendingBrowserWindowChecklistCount`、`gate6` `unexpectedCount`）。
    - `caveats`：明确「六道闸为工程与数据流组装检查，闸 1/2/3/6 pass 不等于 M1/M2 里程碑硬门达标；闸 5 记录了已知未达标项」，并列出闸 4 的 `evidence-collected-with-scope-limits`（DPR2 `irOriginal.irVsOld` 未过内部增强门）与纯 Node 计时口径边界。
+9. **`dom-p0-bridge-diff`**（无 `phase` 字段，独立可选）：
+   - 源：`reports/dom-p0/dom-p0-results.json`（必需触发源，存在才追加、缺失跳过）与 `reports/dom-p0/DOM-P0-DIFF-REPORT.md`（存在则一并复制，缺失则在 `caveats` 记录）。
+   - raw 存放（仅以下存在的文本文件，LF 规范化）：`data/raw/experiments/dom-p0/dom-p0-results.json` 与 `data/raw/experiments/dom-p0/DOM-P0-DIFF-REPORT.md`（不复制目录中其他文件；完整 `../audit` 下为 2 个文件）。
+   - `status`：源 JSON 存在且合法即为 `"prototype-measured"`（表示基线轮报告已收集，**不**表示两臂通过率 100% 或性能门通过）。
+   - `metrics`：`mission`、`schemaVersion`、`oracle`、`totalCases`、`coverageGroupCount`/`coverageGroups`、`compareMoTrueCount`/`compareMoFalseCount`、两臂平铺指标（`pureJsPass`/`pureJsFail`/`pureJsPassRate`/`pureJsPassPercent`、`domAdapterPass`/`domAdapterFail`/`domAdapterPassRate`/`domAdapterPassPercent`）、`arms`（含各 `byCategory` 的 total/pass/fail）、`byCategory` 两臂通过数对照、`selfCheck`（`chromeNativeDeterministic`/`pureJsCoreDeterministic`/`bridgeOverDomAdapterDeterministic`/`negativeControlsAllDetected`/`gatesPassed`/计数）与 `selfCheckGatesPassed`、`mismatchTotal`、`mismatchByCategory`（按类别计数）、`mismatchByArm`（按臂计数）、`findingCount`/`findingsBySeverity`/`findings`（id/severity/title/mismatchCount/affectedCaseCount 摘要）、`formalTimingWindow`。所有数值均从源 JSON 实读。
+   - `caveats`：必须在 `summary` 与 `caveats` 明确写明「这是 M102 基线轮报告；后续 M106/M107 修复在途，落盘数字为基线实测」；并如实声明非正式计时窗正确性测量（不作 M1/M2 性能门或 `windowValid=true` 证据）、MO `compareMo=false` 口径边界、`bridge-over-dom-adapter` 原生存储边界、`coalesce` 由 harness 编排的覆盖边界。
+10. **`gl-counter-gate-verify`**（无 `phase` 字段，独立可选）：
+    - 源：`reports/gl-gate/gl-gate-verify.json`（必需触发源，存在才追加、缺失跳过）与 `reports/gl-gate/GL-GATE-VERIFY-REPORT.md`（存在则复制）。不递归复制 `png/` 截图目录。
+    - raw 存放（LF 规范化文本）：`data/raw/experiments/gl-gate/gl-gate-verify.json` 与 `data/raw/experiments/gl-gate/GL-GATE-VERIFY-REPORT.md`。
+    - `status`：源 JSON `pass === true` 时为 `"prototype-measured"`（仅表示包装器与裁决器工程自检报告已收集且自检通过）；否则为 `"pending"`。
+    - `metrics`：`pass`、`windowValid`、`chromeLockHeld`、`remoteBrowserFlockHeld`、`formalWindow`、`formalM1GlGateRunOnRealGames`（布尔原值）、`reportRevision`、`browserVersion`、`gpuBackend`、`scenarioPassSummary`、`localMockSummary`（`mode`/`executionMode`/`pass`/`windowValid`/`browserStarted`/`sectionCount`/`sectionPassCount`/`sections` 各分区 `pass` 布尔）、`scenarios`（A 的断言通过计数与 `glErrorAfterA`，B 的 `maxDelta`/`deltaGt4Pixels`/`maxBoxDelta`/`verticesExactEqual`/`sceneHashEqual` 等，C 的非正式窗开销参考值与 `isReferenceOnlyNotHardGatePass`，D 的 Node/浏览器负例拒绝计数与正例通过计数）、`unitTests`（`exitCode`/`tests`/`pass`/`fail`/`skipped`/`browserStarted`）。
+    - `caveats`：必须明确写出「本报告验证 GL 计数包装器与裁决器自检；`formalM1GlGateRunOnRealGames` 为 `<源 JSON 实读布尔值>`，不代表真游戏 M1 GL 四档硬门已通过」；并说明 `windowValid=false`、`formalWindow=false`、`chromeLockHeld=false`（仅持远端共享锁、SwiftShader 软件光栅）、四档硬门阈值（≤40/≤120/≤45/≤100，mean 与 median 双达标）未在真游戏正式窗验收、`beginUiPass` 需真游戏渲染边界配合接入。
+11. **`lk2-prebake-sections`**（无 `phase` 字段，独立可选）：
+    - 源：`reports/lk2-prebake/lk2-prebake-results.json`（必需触发源，存在才追加、缺失跳过）、`reports/lk2-prebake/manifest.json`（可选，存在则一并复制）与 `reports/lk2-prebake/LK2-PREBAKE-REPORT.md`（可选）。
+    - raw 存放（仅文本 JSON/MD，LF 规范化）：`data/raw/experiments/lk2-prebake/lk2-prebake-results.json`、`data/raw/experiments/lk2-prebake/manifest.json`（若存在）、`data/raw/experiments/lk2-prebake/LK2-PREBAKE-REPORT.md`（若存在）。**严禁复制 `bin/` 下 `.air1` 二进制**，保持看板仓库轻量。
+    - `status`：源 JSON `pass === true` 时为 `"prototype-measured"`；否则为 `"pending"`。
+    - `metrics`：`pass`、`bakerVersion`、`browserLaunchedAtAll`/`browserLaunchedOnWindows`、`totals`（`gameCount`/`templateCount`/`nodeCount`/`varint5SlotCount`/`componentSlotCount`/`lk2TemplatesBlobBytes`/`air1PackageCount`）、`missingM0aTemplateCount`、`sections`（`SEC_LK2_TEMPLATES`/`SEC_LK2_FRAME_DIR`/`SEC_LK2_VARINT5_SLOTS` 的 `sectionType` 与 `elementStride`）、`containerFlagHasLk2Blob`、`frameKind`、`hashes`、`externalRoots`（`wasmRelativePath`/`wasmByteLength`/`wasmSha256`/`m0aReportRelativePath` 等，路径脱敏）、`air1Packages`（每包字节数、帧数、槽数、`hasLk2BlobFlag`/`hasAllLk2Sections`/`strideOk`/`m27LoaderValidatePass`/`pass` 等布尔）、`wasmVerification`（本机 Node wasm 直接帧/合并包/逐游戏 `passCount`/`totalFrames`/`maxDeltaOverall` 与远端 Linux Node wasm 各包结果）、`lk2InstanceVerification`（固定池实例化 `pass`、基线盒保持、父指针正确、`finalHighWater`）、`testRunSummary`（baker 测试与 audit `npm test` 计数）。
+    - `caveats`：写明外部根依赖（外部只读 `layout_kernel.wasm` 与只读游戏源码/M0a 报告，看板只展示落盘结果不重跑 wasm）、纯 Node + WebAssembly 无浏览器计时口径、`.air1` 二进制未内嵌看板、`compileAir1Package`/`verifyCompiledPackage`/`src/ir-loader` 对 `0x0011`–`0x0013` 尚未原生登记的缺口、仅烘焙 default 静态初始拓扑变体与等长 `tree_key`（`ir:l2:_`）约束。
+12. **`state-patches-bake`**（无 `phase` 字段，独立可选）：
+    - 源：`reports/state-patches/state-patches-results.json`（必需触发源，存在才追加、缺失跳过）与 `reports/state-patches/STATE-PATCHES-REPORT.md`（可选）。
+    - raw 存放（仅文本 JSON/MD，LF 规范化）：`data/raw/experiments/state-patches/state-patches-results.json` 与 `data/raw/experiments/state-patches/STATE-PATCHES-REPORT.md`。**不复制 `air1/` 子目录二进制**，也不复制 `state-patches-chrome-computed.json` 中间数据。
+    - `status`：全部夹具满足幂等 `passRate===1`、Chrome 反向自检 `passRate===1`、M14 热路径逐字节与脏区间一致、`air1.verifyCompiledPackageValid===true` 时为 `"prototype-measured"`；否则为 `"pending"`。
+    - `metrics`：`totals`（`fixtureCount`/`totalCombinations`/`totalRandomSequences`/`totalSequenceApplications`/`totalReverseCheckedStates`/`totalReverseComparedFields`/`overallChromeReversePassRate`/`hotPathOracleComparedPairs`）、`invariants`（`idempotentMutableFullCoverage`、`missingFieldFallback`、`patchStrideBytes`、`dirtyClassBits`）、`fixtureCount`、`skippedPropertyCount`/`skippedVaryingPropertyCount`/`skippedPropertiesSummary`（每项 `property`/`variesAcrossStates`/`fixtureCount`/`varyingFixtureCount`/`reason`）、`idempotencyMismatchesTotal`、`allIdempotencyPass`/`allChromeReversePass`/`allHotPathOracleMatch`/`allAir1VerifyPass`/`totalAir1Bytes`、`fixtures[]`（每夹具 `idempotency`/`chromeComputedReverseCheck`/`hotPathVsM14Oracle`/`air1` 摘要指标）。
+    - `caveats`：「100% 自检通过」仅限已映射进 `mutableFieldNames` 的实例字段集合（含随状态变化仍跳过的 `background-image`/`box-shadow`/`filter` 等属性说明）、采集时禁用 transition/animation 不含过渡中点语义、`field-mapper` 未合入说明、远端锁内正确性采集非计时门、`air1/` 二进制未内嵌看板。
+13. **`font-bake-metrics`**（无 `phase` 字段，独立可选）：
+    - 源：`reports/font-bake/font-bake-results.json`（必需触发源，存在才追加、缺失跳过）、`reports/font-bake/font-bake-manifest.json`（可选，存在则一并复制）与 `reports/font-bake/FONT-BAKE-REPORT.md`（可选）。
+    - raw 存放（仅文本 JSON/MD，LF 规范化）：`data/raw/experiments/font-bake/font-bake-results.json`、`data/raw/experiments/font-bake/font-bake-manifest.json`（若存在）、`data/raw/experiments/font-bake/FONT-BAKE-REPORT.md`（若存在）。**严禁复制 `.fbm1` 二进制文件**。
+    - `status`：源 JSON `totals.overallPass === true` 且 `summary.allWidthPass === true`、`summary.allGenerationPass === true` 且全部 `records[].checks.pass === true` 时为 `"prototype-measured"`；否则为 `"pending"`。
+    - `metrics`：`summary`（`allWidthPass`/`allGenerationPass`/`maxErrorAcrossAllRecordsPx`/`maxP95AcrossAllRecordsPx`）、`totals`（`fileCount`/`totalBytes`/`totalKB`/`allWidthPass`/`allGenerationPass`/`overallPass`）、`recordCount`/`recordPassCount`/`widthPassRecordCount`/`generationPassRecordCount`/`allChecksPass`、`maxStress5000MaxPx`（5000 条压力串各记录 `max` 最大值）、`minAdvanceCount`/`maxExcludedCodePointCount`、`manifest`（字符集码位数、抽样参数、`metricsRevInitial` 等，缺 manifest 时 `present: false`）、`records[]`（每记录 `id`/`fontKeyId`/入选与剔除码位数/`widthError`/`targetWidthMaxPx`/`naiveAdvanceOnlyMaxPx`/`stress5000`/`checks` 布尔指标）。
+    - `caveats`：明确 `.fbm1` 二进制未内嵌看板（仅链 JSON/MD/manifest）；说明宽度/代次指标为远端 Chromium 140【实测】，而 M1 启动 ~2ms 抽样命中率在目标真机/Windows 上仍属【未证实待验】；说明通用标点跨 script 上下文切换导致的剔除码位与未收录码位显式 miss（`undefined`）回退契约、非零 `letterSpacing` 下 tracking 对 kern 的影响。
 
 ### 6.2 顶层 `m0b` 节点（可选）
 
-只要 §2 的任一额外报告源存在，`report.json` 顶层就包含 `m0b` 节点（放在 `m0a` 之后、`experiments` 之前）。若三款 M0b 文件都不存在，`m0b` 节点本身记录空状态（`evidenceStatus: "pending"`、游戏条目 `status: "pending"`、`summary` 含「未运行/待实测」、`raw.*: null`）。
+只要 §2 的任一额外报告源存在，`report.json` 顶层就包含 `m0b` 节点（放在 `m0a` 之后、`experiments` 之前）。若三款 M0b 文件都不存在（包括仅出现新增 5 条可选源而 M0b 报告不存在的情况），`m0b` 节点本身记录空状态（`evidenceStatus: "pending"`、游戏条目 `status: "pending"`、`summary` 含「未运行/待实测」、`raw.*: null`）。
 
 | 字段 | 类型 | 语义 |
 | --- | --- | --- |
@@ -273,3 +324,4 @@ M0a 当前为 `done`（4 游戏 / 47 赋值点 / 45 模板组 / 统一门 `conti
 - **刷新校验**：`refresh` 校验 audit 根存在、`reports/m0a/m0a-results.json` 存在、`M0A-REPORT.md` 存在、`typora-baseline.json` 存在且含 `commit`；M0a JSON 非法、`schemaVersion !== "m0a-static-1"`、`games` 不是 4 款、关键字段缺失或口径常量不符均明确中文报错并非零退出。扩展 JSON 存在但非法时同样明确报错并非零退出。
 - **构建校验**：`build` 校验 `data/report.json` 存在且为合法对象（含 `schemaVersion`）；除 `m0a.raw` 外，还递归校验 `m0b.raw`、`m0b.source`、`m0b.games` 以及 `experiments[].artifacts` / `artifactSources[].raw` / `images` / `raw` 中所有 `data/` 开头的相对指针：不得含 `\`、盘符、前导 `/` 或 `..` 路径段，且去 `?v=` 后的文件必须存在于 `site/` 下，缺失或越界即报错。`data/` 到 `site/data/` 的复制使用 `cpSync(..., { recursive: true })`，完整保留深层目录与 PNG/JPG 二进制。缺少 `index.html` / `app.css` / `app.js`（看板 UI 未就位时）仅告警跳过。
 - **测试**：`npm test`（`node --test`）除原有 `refresh` / `build` / `skeleton` / `source-scan` 测试外，新增 `test/multi-report.test.mjs` 覆盖：① 临时目录带 M0b/M1 报告与真实小 PNG 的完整刷新（字段提取、Top 形态排序、L1/L2/L3 占比、raw 副本与 LF 规范化、PNG 原始字节与 `?v=` = sha256 前 10 位、连续两次运行字节一致、`buildSite` 后 `site/` 深路径文件存在）；② 部分缺失（仅 1 款 M0b JSON、仅 M1 MD）时对应实验项 `status: "pending"` 且 summary 含「未运行/待实测」；③ mountIR / divergences / four-blocks 独立存在时接入、缺失时跳过；④ 纯 M0a 临时 audit 根与当前真实 `../audit` 的向后兼容（若真实 `../audit` 含额外报告，向后兼容断言在纯 M0a 临时副本上执行，不要求真实目录永远不变）；⑤ build 对新 raw 指针缺失或越界的报错。
+- **新增 5 条可选实验测试**：`test/append-reports.test.mjs` 覆盖：① 真实完整 `../audit` 下 5 张新卡片全部存在、关键指标与源 JSON 实读值一致、`status` 合法、不写 `phase`、所有 `artifacts`/`artifactSources`/`raw` 指针存在且 sha256/`?v=` 匹配 LF 文本副本，且 `data/raw` 不含 `.air1` / `.fbm1` / `air1/` 目录等二进制，M0b / M1 `experimentIds` 与 `evidenceStatus: "measured"` 不变，连续两次 refresh `data/` 全部文件逐字节一致；② 向后兼容（纯 M0a 临时根与纯 `buildReport` M0a-only 输出逐字节一致，只有空目录或孤立 `.air1`/`.fbm1` 时也不触发追加；有原 8 条源而缺新增 5 源 JSON 时仍为原 8 条；部分新增源存在时只追加对应条目）；③ 5 个源 JSON 各自损坏语法或顶层非对象（`null`/数组/数字/字符串）时非零退出并输出「额外报告 JSON 不是合法 JSON / 顶层必须是对象：`<相对路径>`」明确中文错误，删除坏文件后恢复正常。

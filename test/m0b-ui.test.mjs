@@ -189,8 +189,17 @@ test("m0bSummaryModel 与 experimentCardsModel 在真实完整 report.json 上�
   assert.ok(!JSON.stringify(m0b).includes("[object Object]"));
 
   const exp = api.experimentCardsModel(report);
-  assert.equal(exp.count, 8, "当前已提交 report.json 实验卡片应为 8 条");
+  assert.equal(exp.count, 13, "当前已提交 report.json 实验卡片应为原 8 条 + 新增 5 条共 13 条");
   assert.equal(exp.empty, false);
+  for (const newId of ["dom-p0-bridge-diff", "gl-counter-gate-verify", "lk2-prebake-sections", "state-patches-bake", "font-bake-metrics"]) {
+    const card = exp.items.find((item) => item.id === newId);
+    assert.ok(card, "应存在新实验卡片 " + newId);
+    assert.notEqual(card.name, newId, "卡片标题应为中文 name 而非裸 id");
+    assert.match(card.name, /[一-龥]/);
+    assert.equal(card.phase, "未绑定单一阶段");
+    assert.ok(card.scalarMetrics.length > 0 || card.nestedMetrics.length > 0, newId + " 应有可展示的指标");
+    assert.ok(card.caveats.length > 0, newId + " 应有 caveats");
+  }
   assert.ok(exp.imageCount >= 44, "画廊图片总数应 >= 44（batch 12 + mountIR 6 + text-pixel 26）");
   const tpCard = exp.items.find((item) => item.id === "text-pixel-l1-gate");
   assert.ok(tpCard && tpCard.images.length === 26, "text-pixel-l1-gate 画廊应含 26 张图");
