@@ -86,6 +86,10 @@ function collectRawPointers(report) {
     }
   }
 
+  if (report.renderingComparison && typeof report.renderingComparison === "object") {
+    visitRawMap(report.renderingComparison);
+  }
+
   return pointers;
 }
 

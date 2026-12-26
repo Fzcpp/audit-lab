@@ -34,6 +34,11 @@ export const STATE_PATCHES_MD_REL = "reports/state-patches/STATE-PATCHES-REPORT.
 export const FONT_BAKE_JSON_REL = "reports/font-bake/font-bake-results.json";
 export const FONT_BAKE_MD_REL = "reports/font-bake/FONT-BAKE-REPORT.md";
 export const FONT_BAKE_MANIFEST_REL = "reports/font-bake/font-bake-manifest.json";
+export const PIXEL_GATES_JSON_REL = "reports/pixel-gates/pixel-gates-results.json";
+export const PIXEL_GATES_UPDATED_JSON_REL = "reports/pixel-gates/updated/pixel-gates-results.json";
+export const PIXEL_GATES_MD_REL = "reports/pixel-gates/PIXEL-GATES-REPORT.md";
+export const BATCH_PROTOTYPE_JSON_REL = "reports/m1/batch-prototype.json";
+export const BATCH_PROTOTYPE_MD_REL = "reports/m1/BATCH-PROTOTYPE-REPORT.md";
 
 export const APPEND_ONLY_JSON_RELS = [
   DOM_P0_JSON_REL,
@@ -567,7 +572,9 @@ function collectM1ImageSources(auditRoot, jsonData, mdText) {
     else abs = path.resolve(m1Dir, normalized);
     if (!abs.startsWith(m1DirResolved)) return;
     if (existsSync(abs) && statSync(abs).isFile()) {
-      relSet.add(toPosix(path.relative(m1Dir, abs)));
+      const relUnderM1 = toPosix(path.relative(m1Dir, abs));
+      if (relUnderM1 === "official-golden" || relUnderM1.startsWith("official-golden/")) return;
+      relSet.add(relUnderM1);
     }
   };
 
@@ -584,7 +591,9 @@ function collectM1ImageSources(auditRoot, jsonData, mdText) {
   }
 
   for (const abs of walkFiles(m1Dir, isImageName)) {
-    relSet.add(toPosix(path.relative(m1Dir, abs)));
+    const relUnderM1 = toPosix(path.relative(m1Dir, abs));
+    if (relUnderM1 === "official-golden" || relUnderM1.startsWith("official-golden/")) continue;
+    relSet.add(relUnderM1);
   }
 
   return [...relSet].sort().map((rel) => path.join(m1Dir, ...rel.split("/")));
@@ -1327,11 +1336,11 @@ function summarizeDomP0Bridge(data, sanitize) {
     "pure-js-bridge-core 通过 " + String(metrics.pureJsPass ?? "—") + "/" + String(totalCases ?? "—") + "（" + String(metrics.pureJsPassPercent ?? "—") + "%），bridge-over-dom-adapter 通过 " + String(metrics.domAdapterPass ?? "—") + "/" + String(totalCases ?? "—") + "（" + String(metrics.domAdapterPassPercent ?? "—") + "%）——两臂均未 100% 通过",
     "mismatch 记录共 " + mismatchList.length + " 条（按臂：" + Object.entries(mismatchByArm).map(([k, v]) => k + "=" + v).join("、") + "），归为 " + findings.length + " 个根因/分组条目",
     "自检 gatesPassed=" + String(metrics.selfCheckGatesPassed) + "：Chrome 原生两臂重跑确定性=" + String(selfCheckMetrics.chromeNativeDeterministic) + "、纯 JS 确定性=" + String(selfCheckMetrics.pureJsCoreDeterministic) + "、DOM 适配臂确定性=" + String(selfCheckMetrics.bridgeOverDomAdapterDeterministic) + "、负对照检出 " + String(selfCheckMetrics.negativeControlsDetected ?? "—") + "/" + String(selfCheckMetrics.negativeControlsTotal ?? "—"),
-    "这是 M102 基线轮报告；后续 M106/M107 修复在途，落盘数字为基线实测，不代表当前工作树最新通过率"
+    "落盘数字为该轮基线实测，不代表当前工作树最新通过率"
   ].join("；") + "。";
 
   const caveats = [
-    "这是 M102 基线轮报告；后续 M106/M107 修复在途，落盘数字为基线实测。卡片展示的是源 JSON 落盘时的通过率与 mismatch 清单，不能用后续代码修复去推断或覆盖这些数字。",
+    "卡片展示的是源 JSON 落盘时的通过率与 mismatch 清单，不能用后续代码修复去推断或覆盖这些数字。",
     "本报告为非正式计时窗的正确性差分测量（formalTimingWindow=" + String(metrics.formalTimingWindow) + "），不测量帧预算/延迟，不作为 M1/M2 性能达标或 windowValid=true 基线证据；Oracle 为原生 Chrome DOM，不以 typora shim 当真值。",
     "MO 比对口径：innerHTML / activation / coalesce 类用例 compareMo=false（不比对中间态 MO 批次条数，DOM 终态/属性/dataset/事件仍严格比对）；同值短路跳过 MO 记录等差异仍计入 mismatch。",
     "bridge-over-dom-adapter 臂底层存储为原生 DOM 适配器，只能证明桥守卫/事件/innerHTML 拦截在原生存储上未破坏语义，不证明自研 HTML 解析器或序列化器独立等价。",
@@ -1915,6 +1924,666 @@ function makeExperiment({ id, phase, name, status, summary, metrics, sources, ca
   return item;
 }
 
+function readBinaryFileBytes(auditRoot, relPath) {
+  const absPath = path.join(auditRoot, ...relPath.split("/"));
+  if (!existsSync(absPath) || !statSync(absPath).isFile()) return null;
+  return readFileSync(absPath);
+}
+
+function registerRenderBinary({ auditRoot, rawFiles, relPath, rawRelPath, knownUrl }) {
+  const bytes = readBinaryFileBytes(auditRoot, relPath);
+  if (!bytes) return null;
+  if (!rawFiles.has(rawRelPath)) rawFiles.set(rawRelPath, bytes);
+  return {
+    sourceRel: "../audit/" + relPath,
+    sha256: sha256Hex(bytes),
+    raw: knownUrl || rawPointerFor(rawRelPath, bytes)
+  };
+}
+
+function fmtMetricNumber(value, digits = 4) {
+  if (!isFiniteNumber(value)) return null;
+  return Number(value.toFixed(digits)).toString();
+}
+
+function metricTone(passBool, value, limit) {
+  if (typeof passBool === "boolean") return passBool ? "good" : "bad";
+  if (isFiniteNumber(value) && isFiniteNumber(limit)) return value <= limit ? "good" : "bad";
+  return "neutral";
+}
+
+function pushMetric(list, label, display, tone) {
+  if (display === null || display === undefined || display === "") return;
+  list.push({ label, display, tone: tone || "neutral" });
+}
+
+function limitSuffix(limit, digits = 4) {
+  return isFiniteNumber(limit) ? "（上限 " + fmtMetricNumber(limit, digits) + "）" : "";
+}
+
+function buildTextGateRenderMetrics(summary, thresholds) {
+  const metrics = [];
+  if (!isObject(summary)) return metrics;
+  if (isFiniteNumber(summary.paint)) {
+    pushMetric(metrics, "paint（变更像素占比）", fmtMetricNumber(summary.paint, 6) + limitSuffix(thresholds.paintMax, 6), metricTone(pickBoolean(summary.paintPass), summary.paint, thresholds.paintMax));
+  }
+  if (isFiniteNumber(summary.blob)) {
+    pushMetric(metrics, "连通块 px（blob）", fmtMetricNumber(summary.blob, 2) + " px" + (isFiniteNumber(thresholds.blobMax) ? "（上限 " + fmtMetricNumber(thresholds.blobMax, 2) + " px）" : ""), metricTone(pickBoolean(summary.blobPass), summary.blob, thresholds.blobMax));
+  }
+  if (isFiniteNumber(summary.ink)) {
+    pushMetric(metrics, "ink（墨迹位移）", fmtMetricNumber(summary.ink, 4) + limitSuffix(thresholds.inkMax), metricTone(pickBoolean(summary.inkPass), summary.ink, thresholds.inkMax));
+  }
+  if (isFiniteNumber(summary.inkMass)) {
+    pushMetric(metrics, "inkMass（墨重比）", fmtMetricNumber(summary.inkMass, 5) + limitSuffix(thresholds.inkMassMax, 5), metricTone(pickBoolean(summary.inkMassPass), summary.inkMass, thresholds.inkMassMax));
+  }
+  if (isFiniteNumber(summary.maxBoxDeltaPx)) {
+    pushMetric(metrics, "最大盒偏差 px", fmtMetricNumber(summary.maxBoxDeltaPx, 4) + " px" + (isFiniteNumber(thresholds.boxTolerancePx) ? "（上限 " + fmtMetricNumber(thresholds.boxTolerancePx, 4) + " px）" : ""), metricTone(pickBoolean(summary.boxPass), summary.maxBoxDeltaPx, thresholds.boxTolerancePx));
+  }
+  return metrics;
+}
+
+function collectTextPixelGateRenderGroup({ auditRoot, rawFiles, sanitize, textGateImages }) {
+  const jsonSource = readJsonSource(auditRoot, TEXT_PIXEL_GATE_JSON_REL);
+  if (!jsonSource) return null;
+  const data = jsonSource.data;
+  const mdSource = readTextSource(auditRoot, TEXT_PIXEL_GATE_MD_REL);
+  const jsonRawRel = "experiments/text-pixel-gate/text-pixel-gate-results.json";
+  rawFiles.set(jsonRawRel, jsonSource.bytes);
+  const jsonRecord = sourceRecord(jsonSource, jsonRawRel);
+  let mdRecord = null;
+  if (mdSource) {
+    const mdRawRel = "experiments/text-pixel-gate/TEXT-PIXEL-GATE-REPORT.md";
+    rawFiles.set(mdRawRel, mdSource.bytes);
+    mdRecord = sourceRecord(mdSource, mdRawRel);
+  }
+  const thresholds = pickNumericFields(isObject(data.thresholds) ? data.thresholds : {}, ["paintMax", "blobMax", "inkMax", "inkMassMax", "boxTolerancePx"]);
+  const perDpr = isObject(data.perDpr) ? data.perDpr : {};
+  const cases = [];
+  const groupCaveat = "含文字 L1 TextSlot 像素门原型采样（受控同源字体与预烘字形图集、远端固定像素参考环境），原型采样不等于 M1 整体像素硬门通过。";
+  for (const dprKey of ["dpr1", "dpr2"]) {
+    const dprNode = isObject(perDpr[dprKey]) ? perDpr[dprKey] : null;
+    if (!dprNode) continue;
+    const scenarios = isObject(dprNode.scenarios) ? dprNode.scenarios : {};
+    const imageFiles = isObject(dprNode.scenarioImageFiles) ? dprNode.scenarioImageFiles : {};
+    const dprLabel = "DPR" + (pickNumber(dprNode.dpr) ?? (dprKey === "dpr1" ? 1 : 2));
+    for (const sid of Object.keys(scenarios).sort()) {
+      const sc = scenarios[sid];
+      if (!isObject(sc)) continue;
+      const files = isObject(imageFiles[sid]) ? imageFiles[sid] : {};
+      const views = [];
+      const viewSources = [];
+      const addView = (key, label, fileNode) => {
+        const fileName = isObject(fileNode) ? pickString(fileNode.file, fileNode.path) : null;
+        if (!fileName) return;
+        const baseName = fileName.split("/").pop();
+        const relPath = "reports/text-pixel-gate/" + baseName;
+        const knownUrl = textGateImages ? textGateImages[relPath] : null;
+        const rec = registerRenderBinary({ auditRoot, rawFiles, relPath, rawRelPath: "experiments/text-pixel-gate/" + baseName, knownUrl });
+        if (!rec) return;
+        views.push({ key, label, src: rec.raw });
+        viewSources.push(rec);
+      };
+      addView("reference", "Chrome 基准", files.chromeTarget);
+      addView("candidate", "Audit L1 文字", files.l1Updated);
+      addView("diff", "差异图", files.diff);
+      if (views.length === 0) continue;
+      const summary = isObject(sc.comparisons) && isObject(sc.comparisons.l1UpdatedVsChromeUpdated) && isObject(sc.comparisons.l1UpdatedVsChromeUpdated.summary)
+        ? sc.comparisons.l1UpdatedVsChromeUpdated.summary
+        : null;
+      const pass = summary ? pickBoolean(summary.pass) : null;
+      const reasons = summary && Array.isArray(summary.reasons) ? collectStringList(summary.reasons, sanitize, 6, 120) : [];
+      let reason = null;
+      if (pass === false) reason = "源 JSON 判定未通过" + (reasons.length > 0 ? "：" + reasons.join("、") : "");
+      else if (pass === null) reason = "源 JSON 未给出该对比的 pass 布尔";
+      const titleText = pickString(sc.title) ? sanitize(sc.title, 80) : sid;
+      cases.push({
+        id: "text-pixel-gate/" + dprKey + "/" + sid,
+        group: "text-pixel-gate",
+        title: titleText + " · " + dprLabel,
+        pass,
+        reason,
+        views,
+        metrics: buildTextGateRenderMetrics(summary, thresholds),
+        caveats: [
+          groupCaveat,
+          "视图为 L1 更新后停稳图 vs Chrome 更新后截图（l1UpdatedVsChromeUpdated）；paint/blob 经官方 textRects 涂白，文字残差主要看 ink 与 inkMass。"
+        ],
+        sources: [jsonRecord, ...(mdRecord ? [mdRecord] : []), ...viewSources]
+      });
+    }
+    const neg = isObject(data.negativeControls) && isObject(data.negativeControls[dprKey]) ? data.negativeControls[dprKey] : null;
+    const shift = neg && isObject(neg.shift2px) ? neg.shift2px : null;
+    if (shift) {
+      const diffName = dprKey + "-negative-shift2px-diff.png";
+      const relPath = "reports/text-pixel-gate/" + diffName;
+      const rec = registerRenderBinary({
+        auditRoot,
+        rawFiles,
+        relPath,
+        rawRelPath: "experiments/text-pixel-gate/" + diffName,
+        knownUrl: textGateImages ? textGateImages[relPath] : null
+      });
+      if (rec) {
+        const rejected = pickBoolean(shift.rejected);
+        const shiftSummary = isObject(shift.summary) ? shift.summary : null;
+        const pass = rejected !== null ? rejected : (shiftSummary ? pickBoolean(shiftSummary.pass) : null);
+        let reason = null;
+        if (pass === false) reason = rejected === false ? "注入平移未被文字门拒绝（rejected=false）" : "负对照未按预期被拒绝";
+        else if (pass === null) reason = "源 JSON 未给出 rejected / pass 布尔";
+        cases.push({
+          id: "text-pixel-gate/" + dprKey + "/negative-shift2px",
+          group: "text-pixel-gate",
+          title: "负对照 · 平移 2px 注入 · " + dprLabel,
+          pass,
+          reason,
+          views: [{ key: "diff", label: "差异图", src: rec.raw }],
+          metrics: buildTextGateRenderMetrics(shiftSummary, thresholds),
+          caveats: [
+            "负对照目的是验证门有牙：注入错误后被拒绝即为预期通过，不代表正常渲染通过或失败。",
+            groupCaveat
+          ],
+          sources: [jsonRecord, ...(mdRecord ? [mdRecord] : []), rec]
+        });
+      }
+    }
+  }
+  if (cases.length === 0) return null;
+  return {
+    key: "text-pixel-gate",
+    label: "文字像素门（Text Pixel Gate）",
+    sourceRel: jsonRecord.sourceRel,
+    note: "逐 DPR 逐文字样例：Chrome 基准 vs Audit L1 文字更新后停稳图，指标取源 JSON thresholds 与四件套 pass 标志；负对照 shift2px 有 diff 图时单列。",
+    cases
+  };
+}
+
+const PIXEL_GATE_PIPELINES = [
+  { key: "irOriginal", label: "IR 原模板" },
+  { key: "irAlignedTemplate", label: "IR 对齐模板" },
+  { key: "oldPipeline", label: "旧管线" }
+];
+
+function collectPixelGatesRenderGroup({ auditRoot, rawFiles, sanitize, variant }) {
+  const jsonSource = readJsonSource(auditRoot, variant.jsonRel);
+  if (!jsonSource) return null;
+  const data = jsonSource.data;
+  const jsonRawRel = variant.rawBase + "/" + variant.jsonRel.split("/").pop();
+  rawFiles.set(jsonRawRel, jsonSource.bytes);
+  const jsonRecord = sourceRecord(jsonSource, jsonRawRel);
+  const mdSource = readTextSource(auditRoot, PIXEL_GATES_MD_REL);
+  let mdRecord = null;
+  if (mdSource) {
+    const mdRawRel = "render-compare/pixel-gates/PIXEL-GATES-REPORT.md";
+    rawFiles.set(mdRawRel, mdSource.bytes);
+    mdRecord = sourceRecord(mdSource, mdRawRel);
+  }
+  const config = isObject(data.config) ? data.config : {};
+  const official = pickNumericFields(isObject(config.officialThresholds) ? config.officialThresholds : {}, ["paintMax", "blobMax", "boxMaxDelta", "inkMax", "inkMassMax"]);
+  const irThresholds = pickNumericFields(isObject(config.irVsOldThresholds) ? config.irVsOldThresholds : {}, ["deltaGt4", "maxDelta"]);
+  const perDpr = isObject(data.perDpr) ? data.perDpr : {};
+  const cases = [];
+  for (const dprKey of ["dpr1", "dpr2"]) {
+    const dprNode = isObject(perDpr[dprKey]) ? perDpr[dprKey] : null;
+    if (!dprNode) continue;
+    const dprLabel = "DPR" + (pickNumber(dprNode.dpr) ?? (dprKey === "dpr1" ? 1 : 2));
+    const refRec = registerRenderBinary({
+      auditRoot,
+      rawFiles,
+      relPath: variant.dirRel + "/" + dprKey + "/chrome-fixture.png",
+      rawRelPath: variant.rawBase + "/" + dprKey + "/chrome-fixture.png"
+    });
+    for (const pipeline of PIXEL_GATE_PIPELINES) {
+      const arm = pipeline.key === "oldPipeline"
+        ? (isObject(dprNode.oldPipeline) ? dprNode.oldPipeline : null)
+        : (isObject(dprNode.arms) && isObject(dprNode.arms[pipeline.key]) ? dprNode.arms[pipeline.key] : null);
+      if (!arm) continue;
+      const files = isObject(arm.files) ? arm.files : {};
+      const candRel = pickString(files.image);
+      const diffRel = pickString(files.vsChromeDiff);
+      const candRec = candRel ? registerRenderBinary({ auditRoot, rawFiles, relPath: variant.dirRel + "/" + candRel, rawRelPath: variant.rawBase + "/" + candRel }) : null;
+      const diffRec = diffRel ? registerRenderBinary({ auditRoot, rawFiles, relPath: variant.dirRel + "/" + diffRel, rawRelPath: variant.rawBase + "/" + diffRel }) : null;
+      const views = [];
+      const caseSources = [jsonRecord, ...(mdRecord ? [mdRecord] : [])];
+      if (refRec) {
+        views.push({ key: "reference", label: "Chrome 基准", src: refRec.raw });
+        caseSources.push(refRec);
+      }
+      if (candRec) {
+        views.push({ key: "candidate", label: pipeline.label, src: candRec.raw });
+        caseSources.push(candRec);
+      }
+      if (diffRec) {
+        views.push({ key: "diff", label: "差异图（vs Chrome）", src: diffRec.raw });
+        caseSources.push(diffRec);
+      }
+      if (views.length === 0) continue;
+      const vs = isObject(arm.vsChrome) ? arm.vsChrome : null;
+      const ir = isObject(arm.irVsOld) ? arm.irVsOld : null;
+      const vsPass = vs ? pickBoolean(vs.pass) : null;
+      const irPass = ir ? pickBoolean(ir.pass) : null;
+      const bools = [vsPass, irPass].filter((v) => typeof v === "boolean");
+      const pass = bools.some((v) => v === false) ? false : (bools.length > 0 && bools.every((v) => v === true) ? true : null);
+      let reason = null;
+      if (pass === false) {
+        const parts = [];
+        if (vsPass === false) parts.push("官方 vsChrome 门未通过");
+        if (irPass === false) parts.push("内部 irVsOld 门未通过（delta>4=" + String(ir && isFiniteNumber(ir.deltaGt4Pixels) ? ir.deltaGt4Pixels : "—") + " px，maxDelta=" + String(ir && isFiniteNumber(ir.maxDelta) ? ir.maxDelta : "—") + "）");
+        reason = parts.join("；");
+      } else if (pass === null) {
+        reason = "源 JSON 未给出完整 pass 布尔";
+      }
+      const metrics = [];
+      const passFlags = vs && isObject(vs.passFlags) ? vs.passFlags : {};
+      if (vs && isFiniteNumber(vs.paint)) {
+        pushMetric(metrics, "paint（变更像素占比）", fmtMetricNumber(vs.paint, 6) + limitSuffix(official.paintMax, 6), metricTone(pickBoolean(passFlags.paint), vs.paint, official.paintMax));
+      }
+      if (vs && isFiniteNumber(vs.blob)) {
+        pushMetric(metrics, "连通块 px（blob）", fmtMetricNumber(vs.blob, 2) + " px" + (isFiniteNumber(official.blobMax) ? "（上限 " + fmtMetricNumber(official.blobMax, 2) + " px）" : ""), metricTone(pickBoolean(passFlags.blob), vs.blob, official.blobMax));
+      }
+      if (vs && isFiniteNumber(vs.maxBoxDeltaVsChrome)) {
+        pushMetric(metrics, "最大盒偏差 vs Chrome（px）", fmtMetricNumber(vs.maxBoxDeltaVsChrome, 4) + " px" + (isFiniteNumber(official.boxMaxDelta) ? "（上限 " + fmtMetricNumber(official.boxMaxDelta, 4) + " px）" : ""), metricTone(pickBoolean(passFlags.box), vs.maxBoxDeltaVsChrome, official.boxMaxDelta));
+      }
+      if (vs && isFiniteNumber(vs.nonEdgeMaxDelta)) {
+        pushMetric(metrics, "非边缘最大通道差（nonEdgeMaxDelta）", fmtMetricNumber(vs.nonEdgeMaxDelta, 2), "neutral");
+      }
+      if (vs && isFiniteNumber(vs.maxDeltaReference)) {
+        pushMetric(metrics, "原始最大通道差（未涂白，仅披露）", fmtMetricNumber(vs.maxDeltaReference, 2), "neutral");
+      }
+      if (vs && isFiniteNumber(vs.rawDiffGt4Pixels)) {
+        pushMetric(metrics, "原始 >4 差像素数（未涂白，仅披露）", fmtMetricNumber(vs.rawDiffGt4Pixels, 2) + " px", "neutral");
+      }
+      if (ir && isFiniteNumber(ir.deltaGt4Pixels)) {
+        pushMetric(metrics, "内部停稳 >4 差像素数（irVsOld）", fmtMetricNumber(ir.deltaGt4Pixels, 2) + " px" + (isFiniteNumber(irThresholds.deltaGt4) ? "（上限 " + fmtMetricNumber(irThresholds.deltaGt4, 2) + " px）" : ""), metricTone(null, ir.deltaGt4Pixels, irThresholds.deltaGt4));
+      }
+      if (ir && isFiniteNumber(ir.maxDelta)) {
+        pushMetric(metrics, "内部停稳最大通道差（irVsOld maxDelta）", fmtMetricNumber(ir.maxDelta, 2) + (isFiniteNumber(irThresholds.maxDelta) ? "（上限 " + fmtMetricNumber(irThresholds.maxDelta, 2) + "）" : ""), metricTone(null, ir.maxDelta, irThresholds.maxDelta));
+      }
+      const drawTotal = isObject(arm.glCounts) ? pickNumber(arm.glCounts.drawCallsTotal) : null;
+      if (drawTotal !== null) {
+        pushMetric(metrics, "总 draw 调用（drawCallsTotal）", fmtMetricNumber(drawTotal, 2), "neutral");
+      }
+      const caveats = [
+        "官方 vsChrome 门与内部 irVsOld 门是两套口径；本 case 的 pass 为两门合取（旧管线无 irVsOld 时只看官方门，IR 两臂须两门同过）。",
+        "Chrome 基准为同机原生 Chrome 渲染的纯矢量夹具（chrome-fixture）；差异图只采用 -vsChrome-diff，-vsOld-diff 未冒充 Chrome 差异图。"
+      ];
+      if (variant.key === "pixel-gates-updated") {
+        caveats.push("updated 为 M47 补充复跑状态，与 base 分组不混同。");
+      }
+      for (const c of caveats) {
+        const idx = caveats.indexOf(c);
+        caveats[idx] = sanitize(c, 300);
+      }
+      cases.push({
+        id: variant.key + "/" + dprKey + "/" + pipeline.key,
+        group: variant.key,
+        title: dprLabel + " · " + pipeline.label,
+        pass,
+        reason,
+        views,
+        metrics,
+        caveats,
+        sources: caseSources
+      });
+    }
+  }
+  if (cases.length === 0) return null;
+  return {
+    key: variant.key,
+    label: variant.label,
+    sourceRel: jsonRecord.sourceRel,
+    note: sanitize(variant.note, 400),
+    cases
+  };
+}
+
+function buildBatchPrototypeRenderMetrics(pixelDiffNode) {
+  const metrics = [];
+  if (!isObject(pixelDiffNode)) return metrics;
+  if (isFiniteNumber(pixelDiffNode.paintDiffRatio)) {
+    pushMetric(metrics, "paintDiffRatio（>4 差像素占比）", (pixelDiffNode.paintDiffRatio * 100).toFixed(4) + "%", "neutral");
+  }
+  if (isFiniteNumber(pixelDiffNode.diffGt4Pixels)) {
+    pushMetric(metrics, ">4 差像素数", fmtMetricNumber(pixelDiffNode.diffGt4Pixels, 2) + " px", "neutral");
+  }
+  if (isFiniteNumber(pixelDiffNode.maxDelta)) {
+    pushMetric(metrics, "最大通道差 maxDelta（未涂白）", fmtMetricNumber(pixelDiffNode.maxDelta, 2), "neutral");
+  }
+  const blobCount = isFiniteNumber(pixelDiffNode.blobCount) ? pixelDiffNode.blobCount : (isObject(pixelDiffNode.blobs) ? pickNumber(pixelDiffNode.blobs.count) : null);
+  const maxBlobPixels = isFiniteNumber(pixelDiffNode.maxBlobPixels) ? pixelDiffNode.maxBlobPixels : (isObject(pixelDiffNode.blobs) ? pickNumber(pixelDiffNode.blobs.maxBlobPixels) : null);
+  if (blobCount !== null && maxBlobPixels !== null) {
+    pushMetric(metrics, "连通块数 / 最大块", fmtMetricNumber(blobCount, 2) + " 个 / " + fmtMetricNumber(maxBlobPixels, 2) + " px", "neutral");
+  }
+  if (isFiniteNumber(pixelDiffNode.pixelmatchCount)) {
+    pushMetric(metrics, "pixelmatch 计数", fmtMetricNumber(pixelDiffNode.pixelmatchCount, 2), "neutral");
+  }
+  return metrics;
+}
+
+function collectBatchPrototypeRenderGroups({ auditRoot, rawFiles, sanitize, batchImages }) {
+  const jsonSource = readJsonSource(auditRoot, BATCH_PROTOTYPE_JSON_REL);
+  if (!jsonSource) return [];
+  const data = jsonSource.data;
+  const mdSource = readTextSource(auditRoot, BATCH_PROTOTYPE_MD_REL);
+  const jsonRawRel = "experiments/m1/batch-prototype.json";
+  rawFiles.set(jsonRawRel, jsonSource.bytes);
+  const jsonRecord = sourceRecord(jsonSource, jsonRawRel);
+  let mdRecord = null;
+  if (mdSource) {
+    const mdRawRel = "experiments/m1/BATCH-PROTOTYPE-REPORT.md";
+    rawFiles.set(mdRawRel, mdSource.bytes);
+    mdRecord = sourceRecord(mdSource, mdRawRel);
+  }
+  const summaryPixelDiff = isObject(data.summary) && isObject(data.summary.pixelDiff) ? data.summary.pixelDiff : {};
+  const dprRoot = isObject(data.dpr) ? data.dpr : {};
+  const states = [
+    {
+      suffix: "base",
+      groupKey: "batch-prototype-initial",
+      groupLabel: "M1 批原型 · 初始状态",
+      stateLabel: "初始状态",
+      note: "WebGL2 实例合批原型对同机 Chrome 渲染 fixture 参照页的像素差（原型采样）；源 JSON 未设像素差硬门布尔，pass=null、tone=neutral。",
+      keys: { fixture: "fixture", prototype: "prototype", diff: "diff" }
+    },
+    {
+      suffix: "updated",
+      groupKey: "batch-prototype-updated",
+      groupLabel: "M1 批原型 · 更新后状态",
+      stateLabel: "更新后状态",
+      note: "单帧更新（选中卡与进度变化）停稳后对同机 Chrome 渲染 fixture 参照页的像素差（原型采样）；源 JSON 未设像素差硬门布尔，pass=null、tone=neutral。",
+      keys: { fixture: "fixtureUpdated", prototype: "prototypeUpdated", diff: "diffUpdated" }
+    }
+  ];
+  const groups = [];
+  for (const state of states) {
+    const cases = [];
+    for (const numKey of Object.keys(dprRoot).sort()) {
+      const dprNode = dprRoot[numKey];
+      if (!isObject(dprNode)) continue;
+      const dprNum = pickNumber(dprNode.dpr) ?? Number(numKey);
+      const dprLabel = "DPR" + (isFiniteNumber(dprNum) ? dprNum : numKey);
+      const shots = isObject(dprNode.screenshots) ? dprNode.screenshots : {};
+      const views = [];
+      const viewSources = [];
+      const addView = (key, label, shotKey) => {
+        const relPath = pickString(shots[shotKey]);
+        if (!relPath) return;
+        const normalized = relPath.replace(/\\/g, "/").replace(/^\.\//, "");
+        if (normalized.includes("..") || normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)) return;
+        const rawRelPath = normalized.startsWith("reports/m1/")
+          ? "experiments/m1/" + normalized.slice("reports/m1/".length)
+          : "experiments/m1/" + normalized;
+        const knownUrl = batchImages ? batchImages[normalized] : null;
+        const rec = registerRenderBinary({ auditRoot, rawFiles, relPath: normalized, rawRelPath, knownUrl });
+        if (!rec) return;
+        views.push({ key, label, src: rec.raw });
+        viewSources.push(rec);
+      };
+      addView("reference", "fixture 基准（Chrome 参照页）", state.keys.fixture);
+      addView("candidate", "WebGL2 批原型", state.keys.prototype);
+      addView("diff", "差异图", state.keys.diff);
+      if (views.length === 0) continue;
+      const summaryNode = isObject(summaryPixelDiff["dpr" + numKey]) ? summaryPixelDiff["dpr" + numKey][state.suffix] : null;
+      const fallbackNode = isObject(dprNode.diff) && isObject(dprNode.diff[state.suffix]) ? dprNode.diff[state.suffix] : null;
+      const pixelNode = isObject(summaryNode) ? summaryNode : fallbackNode;
+      cases.push({
+        id: state.groupKey + "/dpr" + numKey,
+        group: state.groupKey,
+        title: dprLabel + " · " + state.stateLabel,
+        pass: null,
+        reason: "源报告未对夹具像素差设硬门布尔（原型采样），pass 不判定",
+        views,
+        metrics: buildBatchPrototypeRenderMetrics(pixelNode),
+        caveats: [
+          "fixture 为同机 Chrome 渲染的 DOM/CSS 参照页（非原版游戏 golden）；原型采样不等于 M1 硬门通过。",
+          "源 JSON 未给出像素差硬门阈值，本条指标 tone 一律 neutral，不自造硬门结论。"
+        ],
+        sources: [jsonRecord, ...(mdRecord ? [mdRecord] : []), ...viewSources]
+      });
+    }
+    if (cases.length > 0) {
+      cases.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      groups.push({
+        key: state.groupKey,
+        label: state.groupLabel,
+        sourceRel: jsonRecord.sourceRel,
+        note: sanitize(state.note, 400),
+        cases
+      });
+    }
+  }
+  return groups;
+}
+
+export const SWITCH_LAB_SOURCE_REL = "Fzcpp/switch-lab data/report.json";
+
+function normalizeLfText(value) {
+  return typeof value === "string" ? value.replace(/\r\n?/g, "\n") : value;
+}
+
+function sanitizeWorstList(value, sanitize) {
+  if (!Array.isArray(value)) return undefined;
+  const out = [];
+  for (const entry of value.slice(0, 6)) {
+    if (!isObject(entry)) continue;
+    out.push({
+      delta: pickNumber(entry.delta),
+      cls: pickString(entry.cls) ? sanitize(entry.cls, 80) : null,
+      id: pickString(entry.id) ? sanitize(entry.id, 120) : null,
+      path: pickString(entry.path) ? sanitize(entry.path, 1000) : null
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function collectSwitchLabRenderGroup({ switchLabRoot, rawFiles, sanitize }) {
+  if (!isNonEmptyString(switchLabRoot)) return null;
+  const reportAbs = path.join(switchLabRoot, "data", "report.json");
+  if (!existsSync(reportAbs) || !statSync(reportAbs).isFile()) return null;
+  const jsonBytes = Buffer.from(normalizeTextToLf(readFileSync(reportAbs)), "utf8");
+  let data;
+  try {
+    data = JSON.parse(jsonBytes.toString("utf8"));
+  } catch (error) {
+    throw new Error("switch-lab report.json 不是合法 JSON：" + SWITCH_LAB_SOURCE_REL + "（" + error.message + "）");
+  }
+  if (!isObject(data) || !Array.isArray(data.cases)) return null;
+  const gate = isObject(data.gate) ? data.gate : {};
+  const paintMax = pickNumber(gate.paintMax);
+  const blobMax = pickNumber(gate.blobMax);
+  const inkMax = pickNumber(gate.inkMax);
+  const tolerance = pickNumber(gate.tolerance);
+  const jsonRawRel = "render-compare/switch-lab/report.json";
+  rawFiles.set(jsonRawRel, jsonBytes);
+  const jsonRecord = {
+    sourceRel: SWITCH_LAB_SOURCE_REL,
+    sha256: sha256Hex(jsonBytes),
+    raw: rawPointerFor(jsonRawRel, jsonBytes)
+  };
+  const items = data.cases.filter(isObject);
+  const sorted = items.slice().sort((a, b) => {
+    const na = pickNumber(a.number);
+    const nb = pickNumber(b.number);
+    if (na !== null && nb !== null && na !== nb) return na - nb;
+    const ia = pickString(a.id) || "";
+    const ib = pickString(b.id) || "";
+    return ia < ib ? -1 : ia > ib ? 1 : 0;
+  });
+  const cases = [];
+  for (const item of sorted) {
+    const itemId = pickString(item.id);
+    if (!itemId) continue;
+    const number = pickNumber(item.number);
+    const images = isObject(item.images) ? item.images : {};
+    const views = [];
+    const viewSources = [];
+    const missingLabels = [];
+    const addView = (key, label, fileName, imageKey) => {
+      const relPath = "data/" + itemId + "/" + fileName;
+      const absPath = path.join(switchLabRoot, "data", itemId, fileName);
+      if (!existsSync(absPath) || !statSync(absPath).isFile()) {
+        missingLabels.push(label);
+        return;
+      }
+      const bytes = readFileSync(absPath);
+      const rawRel = "render-compare/switch-lab/" + itemId + "/" + fileName;
+      rawFiles.set(rawRel, bytes);
+      const pointer = rawPointerFor(rawRel, bytes);
+      views.push({ key, label, src: pointer });
+      viewSources.push({ sourceRel: "switch-lab/" + relPath, sha256: sha256Hex(bytes), raw: pointer });
+      void imageKey;
+    };
+    addView("reference", "原版 Chrome", "reference.png", "reference");
+    addView("candidate", "typora 适配版", "typora.png", "typora");
+    addView("diff", "差异图", "typora-diff.png", "typoraDiff");
+    if (views.length === 0) continue;
+    const pass = item.pass === true;
+    const reasonText = pickString(item.reason);
+    const metrics = [];
+    if (isFiniteNumber(item.paint)) {
+      const paintLimit = isFiniteNumber(paintMax) ? "（上限 " + (paintMax * 100).toFixed(4) + "%）" : "";
+      pushMetric(metrics, "paint", (item.paint * 100).toFixed(4) + "%" + paintLimit, metricTone(null, item.paint, paintMax));
+    }
+    if (isFiniteNumber(item.blob)) {
+      pushMetric(metrics, "连通块", fmtMetricNumber(item.blob, 2) + " px" + (isFiniteNumber(blobMax) ? "（上限 " + fmtMetricNumber(blobMax, 2) + " px）" : ""), metricTone(null, item.blob, blobMax));
+    }
+    if (isFiniteNumber(item.ink)) {
+      pushMetric(metrics, "墨迹", fmtMetricNumber(item.ink, 4) + limitSuffix(inkMax), metricTone(null, item.ink, inkMax));
+    }
+    if (isFiniteNumber(item.rects) && isFiniteNumber(item.compared)) {
+      const rects = item.rects;
+      pushMetric(metrics, "矩形", fmtMetricNumber(rects, 2) + "/" + fmtMetricNumber(item.compared, 2), rects > 0 ? "warn" : "good");
+    }
+    if (isFiniteNumber(item.maxDelta)) {
+      pushMetric(metrics, "最大偏差", item.maxDelta.toFixed(1) + "px", isFiniteNumber(tolerance) ? (item.maxDelta > tolerance ? "warn" : "good") : "neutral");
+    }
+    const caveats = [];
+    if (missingLabels.length > 0) {
+      caveats.push("缺失视图（源未提供，未造图）：" + missingLabels.join("、") + "。");
+    }
+    if (isFiniteNumber(item.text) || isFiniteNumber(item.onlyReference) || isFiniteNumber(item.onlyAdapted)) {
+      caveats.push("文本错位 text=" + String(item.text ?? "—") + "，仅原版有=" + String(item.onlyReference ?? "—") + "，仅适配版有=" + String(item.onlyAdapted ?? "—") + "（源字段原值）。");
+    }
+    const rendered = {
+      id: "switch-lab:" + itemId,
+      group: "switch-lab",
+      title: (number !== null ? "#" + number + " " : "") + itemId,
+      pass,
+      reason: pass ? (reasonText ? sanitize(reasonText, 300) : null) : (reasonText ? sanitize(reasonText, 300) : "源判定未通过"),
+      views,
+      metrics,
+      caveats,
+      sources: [jsonRecord, ...viewSources]
+    };
+    if (number !== null) rendered.number = number;
+    if (isObject(item.source)) {
+      rendered.source = {
+        html: normalizeLfText(String(item.source.html ?? "")),
+        css: normalizeLfText(String(item.source.css ?? "")),
+        js: normalizeLfText(String(item.source.js ?? ""))
+      };
+    }
+    const worst = sanitizeWorstList(item.worst, sanitize);
+    if (worst !== undefined) rendered.worst = worst;
+    cases.push(rendered);
+  }
+  if (cases.length === 0) return null;
+  return {
+    key: "switch-lab",
+    label: "switch-lab 判定集（typora 对拍）",
+    sourceRel: SWITCH_LAB_SOURCE_REL,
+    note: sanitize("来源为 switch-lab 最新 data/report.json（引擎 typora 对拍原版 Chrome，不是 audit 引擎结果）；逐 case 复制原版 Chrome / typora 适配版 / 差异图三图与真实指标，计数按 cases 实算。", 400),
+    cases
+  };
+}
+
+export function buildRenderingComparison({ auditRoot, rawFiles, sanitize, textGateImages, batchImages, switchLabRoot = null }) {
+  const groupDefs = [];
+  const textGroup = collectTextPixelGateRenderGroup({ auditRoot, rawFiles, sanitize, textGateImages: textGateImages || {} });
+  if (textGroup) groupDefs.push(textGroup);
+  const pixelBase = collectPixelGatesRenderGroup({
+    auditRoot,
+    rawFiles,
+    sanitize,
+    variant: {
+      key: "pixel-gates",
+      label: "像素门 · base 状态（M47）",
+      jsonRel: PIXEL_GATES_JSON_REL,
+      dirRel: "reports/pixel-gates",
+      rawBase: "render-compare/pixel-gates",
+      note: "M47 主报告输入状态（base）：逐 DPR 三臂（IR 原模板 / IR 对齐模板 / 旧管线）对同机 Chrome 夹具，官方 vsChrome 门与内部 irVsOld 门合取判定。"
+    }
+  });
+  if (pixelBase) groupDefs.push(pixelBase);
+  const pixelUpdated = collectPixelGatesRenderGroup({
+    auditRoot,
+    rawFiles,
+    sanitize,
+    variant: {
+      key: "pixel-gates-updated",
+      label: "像素门 · updated 状态（M47 补充复跑）",
+      jsonRel: PIXEL_GATES_UPDATED_JSON_REL,
+      dirRel: "reports/pixel-gates/updated",
+      rawBase: "render-compare/pixel-gates/updated",
+      note: "updated 为 M47 补充复跑状态（selectedCard=2、progress=0.78），与 base 分组不混同；对照口径同 base。"
+    }
+  });
+  if (pixelUpdated) groupDefs.push(pixelUpdated);
+  for (const g of collectBatchPrototypeRenderGroups({ auditRoot, rawFiles, sanitize, batchImages: batchImages || {} })) {
+    groupDefs.push(g);
+  }
+  const switchGroup = collectSwitchLabRenderGroup({ switchLabRoot, rawFiles, sanitize });
+  if (switchGroup) groupDefs.push(switchGroup);
+  if (groupDefs.length === 0) return null;
+  const groups = [];
+  const cases = [];
+  let totalPass = 0;
+  let totalFail = 0;
+  let totalUnmarked = 0;
+  for (const def of groupDefs) {
+    const sortedCases = def.key === "switch-lab"
+      ? def.cases.slice()
+      : def.cases.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    let passCount = 0;
+    let failCount = 0;
+    let unmarkedCount = 0;
+    for (const c of sortedCases) {
+      cases.push(c);
+      if (c.pass === true) {
+        passCount += 1;
+        totalPass += 1;
+      } else if (c.pass === false) {
+        failCount += 1;
+        totalFail += 1;
+      } else {
+        unmarkedCount += 1;
+        totalUnmarked += 1;
+      }
+    }
+    groups.push({
+      key: def.key,
+      label: def.label,
+      sourceRel: def.sourceRel,
+      caseCount: sortedCases.length,
+      passCount,
+      failCount,
+      unmarkedCount,
+      note: def.note
+    });
+  }
+  return {
+    title: "渲染比对",
+    summary: {
+      total: cases.length,
+      pass: totalPass,
+      fail: totalFail,
+      unmarked: totalUnmarked,
+      groupCount: groups.length
+    },
+    groups,
+    cases
+  };
+}
+
 export function hasExtraReports(auditRoot) {
   if (!isNonEmptyString(auditRoot)) return false;
   const probes = [
@@ -1930,12 +2599,15 @@ export function hasExtraReports(auditRoot) {
     MS1_AUDIT_JSON_REL,
     MS1_AUDIT_MD_REL,
     ...APPEND_ONLY_JSON_RELS,
+    PIXEL_GATES_JSON_REL,
+    PIXEL_GATES_UPDATED_JSON_REL,
     "reports/mountir"
   ];
   return probes.some((rel) => existsSync(path.join(auditRoot, ...rel.split("/"))));
 }
 
-export function collectExtraReports(auditRoot) {
+export function collectExtraReports(auditRoot, options = {}) {
+  const switchLabRoot = isNonEmptyString(options.switchLabRoot) ? options.switchLabRoot : null;
   const rawFiles = new Map();
   const sanitize = createSanitizer(auditRoot);
   const experiments = [];
@@ -1964,7 +2636,10 @@ export function collectExtraReports(auditRoot) {
   const ms1AuditProbe = existsSync(path.join(auditRoot, ...MS1_AUDIT_JSON_REL.split("/")))
     || existsSync(path.join(auditRoot, ...MS1_AUDIT_MD_REL.split("/")));
   const appendOnlyProbe = APPEND_ONLY_JSON_RELS.some((rel) => existsSync(path.join(auditRoot, ...rel.split("/"))));
-  const anyExtraPresent = m0bGroupPresent || m1BatchProbe || mountirProbe || divergencesProbe || fourBlocksProbe || textPixelGateProbe || remoteVerifyProbe || ms1AuditProbe || appendOnlyProbe;
+  const pixelGatesProbe = existsSync(path.join(auditRoot, ...PIXEL_GATES_JSON_REL.split("/")))
+    || existsSync(path.join(auditRoot, ...PIXEL_GATES_UPDATED_JSON_REL.split("/")));
+  const switchLabProbe = Boolean(switchLabRoot) && existsSync(path.join(switchLabRoot, "data", "report.json"));
+  const anyExtraPresent = m0bGroupPresent || m1BatchProbe || mountirProbe || divergencesProbe || fourBlocksProbe || textPixelGateProbe || remoteVerifyProbe || ms1AuditProbe || appendOnlyProbe || pixelGatesProbe || switchLabProbe;
 
   if (!anyExtraPresent) {
     return { present: false, m0b: null, experiments: [], phaseUpdates: {}, rawFiles, sanitize };
@@ -2344,11 +3019,20 @@ export function collectExtraReports(auditRoot) {
     }
   }
 
+  const textGateImages = {};
+  for (const exp of experiments) {
+    if (exp.id === "text-pixel-l1-gate" && isObject(exp.images)) Object.assign(textGateImages, exp.images);
+  }
+  const batchPrototypeExp = experiments.find((e) => e.id === "m1-batch-prototype");
+  const batchImages = batchPrototypeExp && isObject(batchPrototypeExp.images) ? batchPrototypeExp.images : {};
+  const renderingComparison = buildRenderingComparison({ auditRoot, rawFiles, sanitize, textGateImages, batchImages, switchLabRoot });
+
   return {
     present: true,
     m0b: m0bNode,
     experiments,
     phaseUpdates,
+    renderingComparison,
     rawFiles
   };
 }

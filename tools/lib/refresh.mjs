@@ -8,15 +8,18 @@ export const HELP_TEXT = [
   "audit-lab 数据刷新（纯 Node 内置模块，零依赖，不联网、不启浏览器）",
   "",
   "用法：",
-  "  node tools/refresh.mjs [--audit-root <dir>] [--help]",
+  "  node tools/refresh.mjs [--audit-root <dir>] [--switch-lab-root <dir>] [--help]",
   "",
   "参数：",
-  "  --audit-root <dir>   指定 audit 仓库根目录（需含 reports/m0a/m0a-results.json、",
-  "                       reports/m0a/M0A-REPORT.md、typora-baseline.json）",
-  "  --help, -h           显示本帮助",
+  "  --audit-root <dir>       指定 audit 仓库根目录（需含 reports/m0a/m0a-results.json、",
+  "                           reports/m0a/M0A-REPORT.md、typora-baseline.json）",
+  "  --switch-lab-root <dir>  指定 switch-lab 仓库根目录（含 data/report.json 判定集与逐例三图；",
+  "                           渲染比对 switch-lab 组可选源，缺失时该组跳过）",
+  "  --help, -h               显示本帮助",
   "",
   "解析优先级：",
   "  --audit-root > 环境变量 AUDIT_ROOT > 默认 path.resolve(<audit-lab>, \"..\", \"audit\")",
+  "  --switch-lab-root > 环境变量 SWITCH_LAB_ROOT > 默认探测 ../games/switch-lab、../switch-lab（首个含 data/report.json 者）",
   "",
   "可选扩展源（存在才接入；缺失时不改变基础输出字节）：",
   "  reports/m0b/runtime-clash-royale.json、runtime-boxhead.json、M0B-RUNTIME-REPORT.md",
@@ -31,13 +34,20 @@ export const HELP_TEXT = [
   "  reports/lk2-prebake/lk2-prebake-results.json、LK2-PREBAKE-REPORT.md、manifest.json（不含 bin/*.air1）",
   "  reports/state-patches/state-patches-results.json、STATE-PATCHES-REPORT.md（不含 air1/ 二进制）",
   "  reports/font-bake/font-bake-results.json、FONT-BAKE-REPORT.md、font-bake-manifest.json（不含 *.fbm1）",
+  "  reports/pixel-gates/pixel-gates-results.json、PIXEL-GATES-REPORT.md 及 dpr 与 updated 下 PNG（渲染比对）",
+  "  reports/m1/batch-prototype.json 中 screenshots 引用的 fixture/prototype/diff PNG（渲染比对）",
+  "",
+  "渲染比对 renderingComparison（可选顶层字段，schemaVersion 仍 audit-lab-1）：",
+  "  汇总文字像素门、像素门 base/updated、M1 批原型与 switch-lab 判定集（typora 对拍原版 Chrome）的逐项对拍图与真实指标；",
+  "  缺源分组优雅跳过，全部渲染源缺失时不出现该字段（纯 M0a 字节兼容不变）",
   "",
   "产物：",
   "  data/report.json               规范化看板数据（schemaVersion = audit-lab-1）",
   "  data/raw/m0a-results.json      源审计结果原样副本",
   "  data/raw/M0A-REPORT.md         源审计报告原样副本",
   "  data/raw/m0b/...               M0b 源报告原样副本（存在时）",
-  "  data/raw/experiments/...       各额外实验源原始文件与图片（存在时；新增 5 条源只复制指定 JSON/MD，不含二进制）"
+  "  data/raw/experiments/...       各额外实验源原始文件与图片（存在时；新增 5 条源只复制指定 JSON/MD，不含二进制）",
+  "  data/raw/render-compare/...    渲染比对新增 PNG（像素门 base/updated、switch-lab 逐例三图；文字门与批原型复用 experiments 下已有副本）"
 ].join("\n");
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -45,6 +55,7 @@ const isNonEmptyString = (value) => typeof value === "string" && value.trim().le
 
 export function parseCliArgs(argv = []) {
   let auditRoot = null;
+  let switchLabRoot = null;
   let help = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -69,9 +80,26 @@ export function parseCliArgs(argv = []) {
       auditRoot = value;
       continue;
     }
+    if (arg === "--switch-lab-root") {
+      const value = argv[index + 1];
+      if (!isNonEmptyString(value) || value.startsWith("--")) {
+        throw new Error("--switch-lab-root 缺少目录参数（用 --help 查看用法）");
+      }
+      switchLabRoot = value;
+      index += 1;
+      continue;
+    }
+    if (arg.startsWith("--switch-lab-root=")) {
+      const value = arg.slice("--switch-lab-root=".length);
+      if (!isNonEmptyString(value)) {
+        throw new Error("--switch-lab-root 缺少目录参数（用 --help 查看用法）");
+      }
+      switchLabRoot = value;
+      continue;
+    }
     throw new Error("未知参数：" + arg + "（用 --help 查看用法）");
   }
-  return { auditRoot, help };
+  return { auditRoot, switchLabRoot, help };
 }
 
 export function resolveAuditRoot({ cliValue = null, envValue = null, packageRoot } = {}) {
@@ -79,6 +107,20 @@ export function resolveAuditRoot({ cliValue = null, envValue = null, packageRoot
   if (isNonEmptyString(cliValue)) return path.resolve(cliValue);
   if (isNonEmptyString(envValue)) return path.resolve(envValue);
   return path.resolve(packageRoot, "..", "audit");
+}
+
+export function resolveSwitchLabRoot({ cliValue = null, envValue = null, packageRoot } = {}) {
+  if (!isNonEmptyString(packageRoot)) throw new Error("resolveSwitchLabRoot 需要 packageRoot");
+  if (isNonEmptyString(cliValue)) return path.resolve(cliValue);
+  if (isNonEmptyString(envValue)) return path.resolve(envValue);
+  const candidates = [
+    path.resolve(packageRoot, "..", "games", "switch-lab"),
+    path.resolve(packageRoot, "..", "switch-lab")
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(path.join(candidate, "data", "report.json"))) return candidate;
+  }
+  return null;
 }
 
 export function loadM0aSources(auditRoot) {
@@ -130,7 +172,7 @@ export function loadM0aSources(auditRoot) {
   };
 }
 
-export function refresh({ packageRoot, auditRoot }) {
+export function refresh({ packageRoot, auditRoot, switchLabRoot = null }) {
   if (!isNonEmptyString(packageRoot)) throw new Error("refresh 需要 packageRoot");
   if (!isNonEmptyString(auditRoot)) throw new Error("refresh 需要 auditRoot");
 
@@ -146,7 +188,7 @@ export function refresh({ packageRoot, auditRoot }) {
     auditCommit
   });
 
-  const extra = collectExtraReports(auditRoot);
+  const extra = collectExtraReports(auditRoot, { switchLabRoot });
   const report = extendReportWithExtra(baseReport, extra);
 
   const dataDir = path.join(packageRoot, "data");

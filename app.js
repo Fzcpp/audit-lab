@@ -741,6 +741,12 @@
     if (segments[0] === "experiments") {
       return { page: "experiments", section: "experiments", gameId: null, templateSourceId: null };
     }
+    if (segments[0] === "render") {
+      if (segments[1]) {
+        return { page: "render", section: "render", gameId: null, templateSourceId: null, renderCaseId: segments.slice(1).join("/") };
+      }
+      return { page: "render", section: "render", gameId: null, templateSourceId: null };
+    }
     if (segments[0] === "m0a" || segments[0] === "m0a-games") {
       const gameId = segments[1] ? segments[1] : null;
       return { page: "game", section: "m0a-games", gameId: gameId, templateSourceId: null };
@@ -763,6 +769,10 @@
     if (route.page === "raw") return "#/raw";
     if (route.page === "m0b") return "#/m0b";
     if (route.page === "experiments") return "#/experiments";
+    if (route.page === "render") {
+      if (route.renderCaseId) return "#/render/" + encodeURIComponent(route.renderCaseId);
+      return "#/render";
+    }
     if (route.page === "template" && route.gameId && route.templateSourceId) {
       return "#/template/" + encodeURIComponent(route.gameId) + "/" + encodeURIComponent(route.templateSourceId);
     }
@@ -851,6 +861,164 @@
     }
     return games[0];
   }
+
+  function rcToneOf(tone) {
+    return tone === "good" || tone === "warn" || tone === "bad" || tone === "neutral" ? tone : "neutral";
+  }
+
+  function rcPassBadge(pass) {
+    if (pass === true) return { label: "通过", tone: "pass", dotClass: "pass" };
+    if (pass === false) return { label: "未通过", tone: "fail", dotClass: "fail" };
+    return { label: "未标判定", tone: "warn", dotClass: "warn" };
+  }
+
+  function rcViewHref(src) {
+    const href = safeLabAssetHref(src);
+    if (href !== "#") return href;
+    return safeRawHref(src);
+  }
+
+  function rcCaseModel(rawCase) {
+    const c = isPlainObject(rawCase) ? rawCase : {};
+    const id = strOr(c.id, "");
+    const views = (Array.isArray(c.views) ? c.views : [])
+      .filter((v) => isPlainObject(v))
+      .map((v) => {
+        const href = rcViewHref(v.src);
+        const key = strOr(v.key, "");
+        const label = strOr(v.label, key || "视图");
+        return {
+          key: key,
+          label: label,
+          src: href !== "#" ? href : null,
+          href: href,
+          alt: label + "：" + (id || "渲染比对用例") + (href !== "#" ? "（" + stripQuery(href) + "）" : "")
+        };
+      })
+      .filter((v) => v.src !== null);
+    const metrics = (Array.isArray(c.metrics) ? c.metrics : [])
+      .filter((m) => isPlainObject(m))
+      .map((m) => ({
+        label: strOr(m.label, "指标"),
+        display: typeof m.display === "string" ? m.display : (m.display === null || m.display === undefined ? "—" : String(m.display)),
+        tone: rcToneOf(m.tone)
+      }));
+    const sources = (Array.isArray(c.sources) ? c.sources : [])
+      .filter((s) => isPlainObject(s))
+      .map((s) => {
+        const href = rcViewHref(s.raw);
+        return {
+          sourceRel: strOr(s.sourceRel, href !== "#" ? stripQuery(href) : "—"),
+          sha256: strOr(s.sha256, ""),
+          raw: typeof s.raw === "string" ? s.raw : null,
+          href: href !== "#" ? href : null
+        };
+      })
+      .filter((s) => s.href !== null);
+    const pass = c.pass === true ? true : (c.pass === false ? false : null);
+    const paintMetric = metrics.find((m) => /paint/i.test(m.label));
+    const number = typeof c.number === "number" && Number.isFinite(c.number) ? c.number : null;
+    const rawTitle = strOr(c.title, id || "未命名用例");
+    const numberPrefix = number !== null ? "#" + number + " " : "";
+    const title = number !== null && rawTitle.indexOf(numberPrefix) === 0 ? rawTitle : numberPrefix + rawTitle;
+    const worst = Array.isArray(c.worst)
+      ? c.worst
+          .filter((row) => isPlainObject(row))
+          .slice(0, 6)
+          .map((row) => {
+            const deltaNum = Number(row.delta);
+            return {
+              delta: deltaNum,
+              deltaText: Number.isFinite(deltaNum) ? deltaNum.toFixed(1) : (row.delta === null || row.delta === undefined ? "—" : String(row.delta)),
+              cls: strOr(row.cls, strOr(row.id, "—")),
+              path: strOr(row.path, "—")
+            };
+          })
+      : null;
+    const sourceRaw = isPlainObject(c.source) ? c.source : null;
+    const source = sourceRaw
+      ? ["html", "css", "js"]
+          .filter((key) => typeof sourceRaw[key] === "string" && sourceRaw[key])
+          .map((key) => ({ lang: key, code: sourceRaw[key] }))
+      : [];
+    return {
+      id: id,
+      group: strOr(c.group, ""),
+      title: title,
+      number: number,
+      numberText: number !== null ? "#" + number : "",
+      pass: pass,
+      badge: rcPassBadge(pass),
+      reason: typeof c.reason === "string" && c.reason ? c.reason : null,
+      views: views,
+      metrics: metrics,
+      caveats: stringList(c.caveats),
+      sources: sources,
+      worst: worst,
+      source: source,
+      summaryText: paintMetric ? paintMetric.display : (metrics.length ? metrics[0].display : "")
+    };
+  }
+
+  function renderCompareModel(report) {
+    const root = isPlainObject(report) ? report : {};
+    const rc = isPlainObject(root.renderingComparison) ? root.renderingComparison : null;
+    const cases = (rc && Array.isArray(rc.cases) ? rc.cases : [])
+      .filter((item) => isPlainObject(item))
+      .map((item) => rcCaseModel(item))
+      .filter((item) => item.id);
+    const groups = (rc && Array.isArray(rc.groups) ? rc.groups : [])
+      .filter((g) => isPlainObject(g))
+      .map((g) => ({
+        key: strOr(g.key, ""),
+        label: strOr(g.label, strOr(g.key, "未分组")),
+        sourceRel: strOr(g.sourceRel, ""),
+        note: strOr(g.note, ""),
+        caseCount: numOrNull(g.caseCount),
+        passCount: numOrNull(g.passCount),
+        failCount: numOrNull(g.failCount),
+        unmarkedCount: numOrNull(g.unmarkedCount)
+      }))
+      .filter((g) => g.key);
+    for (const item of cases) {
+      if (item.group && !groups.some((g) => g.key === item.group)) {
+        groups.push({ key: item.group, label: item.group, sourceRel: "", note: "", caseCount: null, passCount: null, failCount: null, unmarkedCount: null });
+      }
+    }
+    const summaryRaw = rc && isPlainObject(rc.summary) ? rc.summary : {};
+    const computedTotal = cases.length;
+    const computedPass = cases.filter((item) => item.pass === true).length;
+    const computedFail = cases.filter((item) => item.pass === false).length;
+    const summary = {
+      total: numOrNull(summaryRaw.total) !== null ? numOrNull(summaryRaw.total) : computedTotal,
+      pass: numOrNull(summaryRaw.pass) !== null ? numOrNull(summaryRaw.pass) : computedPass,
+      fail: numOrNull(summaryRaw.fail) !== null ? numOrNull(summaryRaw.fail) : computedFail,
+      unmarked: numOrNull(summaryRaw.unmarked) !== null ? numOrNull(summaryRaw.unmarked) : computedTotal - computedPass - computedFail,
+      groupCount: numOrNull(summaryRaw.groupCount) !== null ? numOrNull(summaryRaw.groupCount) : groups.length
+    };
+    return {
+      present: rc !== null,
+      empty: cases.length === 0,
+      title: strOr(rc && rc.title, "渲染比对"),
+      summary: summary,
+      groups: groups,
+      cases: cases
+    };
+  }
+
+  function rcFilteredCases(cases, groupKey) {
+    const list = Array.isArray(cases) ? cases : [];
+    if (!groupKey || groupKey === "all") return list.slice();
+    return list.filter((item) => item.group === groupKey);
+  }
+
+  function rcDefaultCaseId(cases, routeCaseId) {
+    const list = Array.isArray(cases) ? cases : [];
+    if (!list.length) return null;
+    if (routeCaseId && list.some((item) => item.id === routeCaseId)) return routeCaseId;
+    const firstFail = list.find((item) => item.pass === false);
+    return firstFail ? firstFail.id : list[0].id;
+  }
   // === PURE_FUNCTIONS_END ===
 
   const state = {
@@ -865,7 +1033,8 @@
     mdCache: null,
     mdError: null,
     mdLoading: false,
-    rawPreview: { pointer: null, text: null, loading: false, error: null }
+    rawPreview: { pointer: null, text: null, loading: false, error: null },
+    renderCompare: { group: "all", caseId: null, viewKey: null, viewMode: "single" }
   };
 
   function el(tag, attrs, children) {
@@ -1981,6 +2150,7 @@
     ]);
     const expLinks = el("div", { class: "links-row" }, [
       el("a", { class: "chip-link", href: "#/experiments", text: "前往「实验与原型实测」查看全部 " + expModel.count + " 条实验与图片画廊 →" }),
+      el("a", { class: "chip-link", href: "#/render", text: "前往「渲染比对」查看基准/候选/差异图 →" }),
       el("a", { class: "chip-link", href: "#/m0b", text: "前往「M0b 运行时实测」查看两款游戏运行时指标 →" })
     ]);
     expPanel.appendChild(expLinks);
@@ -2370,6 +2540,372 @@
     return article;
   }
 
+  function rcNavigateToCase(caseId, replace) {
+    const hash = formatRoute({ page: "render", renderCaseId: caseId || null });
+    if (typeof history !== "undefined" && history.replaceState) {
+      history.replaceState(null, "", hash);
+    } else if (typeof location !== "undefined") {
+      location.hash = hash;
+      return;
+    }
+    state.route = parseRoute(hash);
+    state.renderCompare.caseId = caseId || null;
+    state.renderCompare.viewKey = null;
+    state.renderCompare.viewMode = "single";
+    renderView({ preserveScroll: true });
+  }
+
+  function rcViewImageEl(view, extraClass) {
+    return el("img", {
+      class: ("rc-img" + (extraClass ? " " + extraClass : "")).trim(),
+      src: view.href,
+      alt: view.alt,
+      loading: "lazy",
+      decoding: "async"
+    });
+  }
+
+  function rcBuildDetail(caseItem, rcState) {
+    const detail = el("section", { class: "panel rc-detail", id: "rc-detail", "aria-label": "渲染比对详情" });
+    const headId = el("div", { class: "rc-detail-head" }, [
+      el("h2", { class: "rc-detail-title", text: caseItem.title || caseItem.id })
+    ]);
+    headId.appendChild(badge(caseItem.badge.label, caseItem.badge.tone));
+    detail.appendChild(headId);
+    detail.appendChild(el("p", { class: "rc-case-id dim small", text: "用例 id：" + caseItem.id + (caseItem.group ? " · 分组 " + caseItem.group : "") }));
+    if (caseItem.reason) {
+      detail.appendChild(el("p", { class: "rc-reason", text: caseItem.reason }));
+    }
+
+    const isCompare = rcState.viewMode === "compare";
+    const tabs = el("div", { class: "tabs rc-view-tabs", role: "group", "aria-label": "选择视图" });
+    for (const view of caseItem.views) {
+      const active = !isCompare && rcState.viewKey === view.key;
+      tabs.appendChild(el("button", {
+        class: "tab rc-view-tab" + (active ? " active" : ""),
+        type: "button",
+        "data-view-key": view.key,
+        "aria-pressed": active ? "true" : "false",
+        "aria-label": "显示视图：" + view.label,
+        text: view.label,
+        onclick: () => {
+          state.renderCompare.viewMode = "single";
+          state.renderCompare.viewKey = view.key;
+          renderView({ preserveScroll: true });
+        }
+      }));
+    }
+    tabs.appendChild(el("button", {
+      class: "tab rc-view-tab rc-compare-tab" + (isCompare ? " active" : ""),
+      type: "button",
+      "data-view-key": "compare",
+      "aria-pressed": isCompare ? "true" : "false",
+      "aria-label": "并排对比",
+      text: "并排对比",
+      onclick: () => {
+        state.renderCompare.viewMode = "compare";
+        renderView({ preserveScroll: true });
+      }
+    }));
+    detail.appendChild(tabs);
+
+    if (!caseItem.views.length) {
+      detail.appendChild(el("div", { class: "rc-stage empty-state", text: "该用例暂无可用视图图片。" }));
+    } else if (isCompare) {
+      let compareViews = caseItem.views.filter((v) => v.key === "reference" || v.key === "candidate");
+      if (!compareViews.length) compareViews = caseItem.views.filter((v) => v.key !== "diff");
+      if (!compareViews.length) compareViews = caseItem.views.slice();
+      const grid = el("div", { class: "rc-compare-grid" });
+      for (const view of compareViews) {
+        const fig = el("figure", { class: "rc-figure" }, [
+          el("figcaption", { text: view.label }),
+          rcViewImageEl(view)
+        ]);
+        grid.appendChild(fig);
+      }
+      detail.appendChild(grid);
+    } else {
+      const activeView = caseItem.views.find((v) => v.key === rcState.viewKey) || caseItem.views[0];
+      const isDiff = activeView.key === "diff";
+      const stage = el("div", { class: "rc-stage" + (isDiff ? " rc-stage-light" : "") }, [
+        el("div", { class: "rc-stage-label", text: activeView.label }),
+        rcViewImageEl(activeView)
+      ]);
+      detail.appendChild(stage);
+    }
+
+    if (caseItem.metrics.length) {
+      detail.appendChild(el("h3", { text: "指标 metrics" }));
+      const grid = el("div", { class: "rc-metrics" });
+      for (const metric of caseItem.metrics) {
+        grid.appendChild(el("div", { class: "rc-metric rc-metric-" + metric.tone }, [
+          el("div", { class: "rc-metric-label", text: metric.label }),
+          el("div", { class: "rc-metric-display", text: metric.display })
+        ]));
+      }
+      detail.appendChild(grid);
+    }
+
+    const caveatsNode = renderCaveatsList(caseItem.caveats, "提示 caveats（" + caseItem.caveats.length + "）");
+    if (caveatsNode) detail.appendChild(caveatsNode);
+
+    if (caseItem.sources.length) {
+      detail.appendChild(el("h3", { text: "来源 sources" }));
+      const list = el("ul", { class: "clean rc-sources" });
+      for (const source of caseItem.sources) {
+        const row = el("li", { class: "rc-source-row" });
+        if (source.href) {
+          row.appendChild(el("a", {
+            class: "rc-source-link",
+            href: source.href,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            text: source.sourceRel
+          }));
+        } else {
+          row.appendChild(el("span", { text: source.sourceRel }));
+        }
+        if (source.sha256) {
+          row.appendChild(el("span", { class: "dim small", text: " · sha256 " + source.sha256 }));
+        }
+        list.appendChild(row);
+      }
+      detail.appendChild(list);
+    }
+
+    if (Array.isArray(caseItem.worst)) {
+      detail.appendChild(el("h3", { text: "最大偏差节点 worst（maxΔ / class / 节点路径）" }));
+      const tbody = el("tbody");
+      if (!caseItem.worst.length) {
+        tbody.appendChild(el("tr", null, [el("td", { colspan: "3", text: "矩形逐节点命中" })]));
+      } else {
+        for (const row of caseItem.worst) {
+          tbody.appendChild(el("tr", null, [
+            el("td", { class: "num", text: row.deltaText }),
+            el("td", { text: row.cls }),
+            el("td", { text: row.path })
+          ]));
+        }
+      }
+      const table = el("table", { class: "data rc-worst" }, [
+        el("thead", null, [el("tr", null, [
+          el("th", { scope: "col", text: "maxΔ" }),
+          el("th", { scope: "col", text: "class" }),
+          el("th", { scope: "col", text: "节点路径" })
+        ])]),
+        tbody
+      ]);
+      detail.appendChild(el("div", { class: "rc-worst-wrap" }, [table]));
+    }
+
+    if (caseItem.source && caseItem.source.length) {
+      const fold = el("details", { class: "rc-source fold" }, [
+        el("summary", { text: "用例源码（一页一机制）" })
+      ]);
+      const body = el("div", { class: "fold-body rc-source-body" });
+      for (const part of caseItem.source) {
+        body.appendChild(el("h3", { text: part.lang }));
+        body.appendChild(el("pre", { class: "code rc-source-pre", tabindex: "0", text: part.code }));
+      }
+      fold.appendChild(body);
+      detail.appendChild(fold);
+    }
+    return detail;
+  }
+
+  let rcKeyboardHandler = null;
+
+  function rcDetachKeyboard() {
+    if (rcKeyboardHandler && typeof document !== "undefined" && document.removeEventListener) {
+      document.removeEventListener("keydown", rcKeyboardHandler);
+    }
+    rcKeyboardHandler = null;
+  }
+
+  function rcAttachKeyboard(getFilteredIds, getCurrentId) {
+    rcDetachKeyboard();
+    if (typeof document === "undefined" || !document.addEventListener) return;
+    rcKeyboardHandler = (ev) => {
+      if (!ev || (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight")) return;
+      const ids = getFilteredIds();
+      if (!ids || ids.length < 2) return;
+      const currentId = getCurrentId();
+      let index = ids.indexOf(currentId);
+      if (index === -1) index = 0;
+      const nextIndex = ev.key === "ArrowRight" ? (index + 1) % ids.length : (index - 1 + ids.length) % ids.length;
+      const target = document.activeElement;
+      const tag = target && target.tagName ? String(target.tagName).toUpperCase() : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (ev.preventDefault) ev.preventDefault();
+      rcNavigateToCase(ids[nextIndex], true);
+    };
+    document.addEventListener("keydown", rcKeyboardHandler);
+  }
+
+  function renderRenderComparePage(report, route) {
+    const model = renderCompareModel(report);
+    const frag = document.createDocumentFragment();
+    const rcState = state.renderCompare;
+
+    const titleText = model.title && model.title !== "渲染比对" ? model.title : "渲染比对";
+    const head = el("div", { class: "page-head" }, [
+      el("div", { class: "head-row" }, [
+        el("h2", { text: titleText })
+      ]),
+      el("p", { text: "原版基准图、适配版候选图与差异图的并排比对；判定与指标口径以各组说明与 caveats 为准。" })
+    ]);
+    const sum = model.summary;
+    const chips = el("div", { class: "chip-row rc-chips", "aria-label": "渲染比对汇总" });
+    const passChipClass = sum.fail > 0 ? "chip bad" : "chip ok";
+    chips.appendChild(el("span", { class: passChipClass, text: "通过 " + sum.pass + " / 总数 " + sum.total }));
+    if (sum.fail > 0) {
+      chips.appendChild(el("span", { class: "chip bad", text: "未通过 " + sum.fail }));
+    }
+    if (sum.unmarked > 0) {
+      chips.appendChild(el("span", { class: "chip warn", text: "未标判定 " + sum.unmarked }));
+    }
+    chips.appendChild(el("span", { class: "chip", text: "分组 " + sum.groupCount }));
+    head.appendChild(chips);
+    frag.appendChild(head);
+
+    frag.appendChild(el("div", { class: "alert-info rc-scope-note", role: "note" }, [
+      el("strong", { text: "原型/像素采样口径以各组说明与 caveats 为准，不等于里程碑正式硬门通过" }),
+      el("span", { text: "。本页仅呈现采集到的渲染比对结果，不改变阶段硬门状态。" })
+    ]));
+
+    if (model.groups.length) {
+      frag.appendChild(el("h3", { class: "rc-groups-title", text: "各组来源与说明" }));
+      const groupGrid = el("div", { class: "rc-groups" });
+      for (const group of model.groups) {
+        const card = el("div", { class: "rc-group-card" }, [
+          el("div", { class: "rc-group-label", text: group.label }),
+          el("div", { class: "rc-group-meta dim small", text: (group.sourceRel ? group.sourceRel + " · " : "") + "用例 " + (group.caseCount !== null ? group.caseCount : "?") + " · 通过 " + (group.passCount !== null ? group.passCount : "?") + " · 未通过 " + (group.failCount !== null ? group.failCount : "?") + " · 未标 " + (group.unmarkedCount !== null ? group.unmarkedCount : "?") })
+        ]);
+        if (group.note) card.appendChild(el("p", { class: "rc-group-note", text: group.note }));
+        if (group.key === "switch-lab") {
+          card.appendChild(el("p", { class: "rc-group-note", text: "该组为 typora 对拍原版 Chrome 的判定集结果（switch-lab），与 audit 原型结果分开理解。" }));
+        }
+        groupGrid.appendChild(card);
+      }
+      frag.appendChild(groupGrid);
+    }
+
+    if (model.empty) {
+      frag.appendChild(el("section", { class: "panel empty-panel rc-empty", id: "rc-empty-state" }, [
+        el("h3", { text: "尚未采集渲染比对数据" }),
+        el("p", { class: "empty", text: "尚未采集渲染比对数据，请先运行 npm run refresh" })
+      ]));
+      rcDetachKeyboard();
+      return frag;
+    }
+
+    if (!rcState.group || !model.groups.some((g) => g.key === rcState.group) && rcState.group !== "all") {
+      rcState.group = "all";
+    }
+    const filtered = rcFilteredCases(model.cases, rcState.group);
+    const routedId = route && route.renderCaseId ? route.renderCaseId : null;
+    const routedInFiltered = routedId && filtered.some((item) => item.id === routedId);
+    if (routedInFiltered && rcState.caseId !== routedId) {
+      rcState.caseId = routedId;
+      rcState.viewKey = null;
+      rcState.viewMode = "single";
+    }
+    let selectedId = rcState.caseId && filtered.some((item) => item.id === rcState.caseId) ? rcState.caseId : null;
+    if (!selectedId) selectedId = rcDefaultCaseId(filtered, routedId);
+    if (!selectedId) selectedId = rcDefaultCaseId(model.cases, routedId);
+    const selected = model.cases.find((item) => item.id === selectedId) || filtered[0] || model.cases[0];
+    if (selected) {
+      if (rcState.caseId !== selected.id) {
+        rcState.viewKey = null;
+        rcState.viewMode = "single";
+      }
+      rcState.caseId = selected.id;
+      if (!rcState.viewKey || !selected.views.some((v) => v.key === rcState.viewKey)) {
+        rcState.viewKey = selected.views.length ? selected.views[0].key : null;
+      }
+      if (rcState.viewMode !== "compare" && rcState.viewMode !== "single") rcState.viewMode = "single";
+    }
+
+    const filterBar = el("div", { class: "tabs rc-group-filter", role: "group", "aria-label": "按组筛选渲染比对用例" });
+    const allBtn = el("button", {
+      class: "tab rc-filter-btn" + (rcState.group === "all" ? " active" : ""),
+      type: "button",
+      "data-group-key": "all",
+      "aria-pressed": rcState.group === "all" ? "true" : "false",
+      text: "全部",
+      onclick: () => {
+        state.renderCompare.group = "all";
+        state.renderCompare.caseId = null;
+        renderView({ preserveScroll: true });
+      }
+    });
+    filterBar.appendChild(allBtn);
+    for (const group of model.groups) {
+      const active = rcState.group === group.key;
+      filterBar.appendChild(el("button", {
+        class: "tab rc-filter-btn" + (active ? " active" : ""),
+        type: "button",
+        "data-group-key": group.key,
+        "aria-pressed": active ? "true" : "false",
+        "aria-label": "筛选分组：" + group.label,
+        text: group.label,
+        onclick: () => {
+          state.renderCompare.group = group.key;
+          state.renderCompare.caseId = null;
+          renderView({ preserveScroll: true });
+        }
+      }));
+    }
+    frag.appendChild(filterBar);
+
+    const layout = el("div", { class: "rc-layout" });
+    const listPanel = el("section", { class: "panel rc-list-panel", id: "rc-list-panel", "aria-label": "渲染比对用例列表" }, [
+      el("h3", { text: "用例列表（" + filtered.length + "）" }),
+      el("p", { class: "panel-sub", text: "点击用例查看详情；键盘 ← / → 可切换当前筛选列表的上/下一条。" })
+    ]);
+    const list = el("div", { class: "rc-case-list" });
+    if (!filtered.length) {
+      list.appendChild(el("p", { class: "rc-list-empty dim small", text: "当前分组暂无用例，请切换到「全部」。" }));
+    }
+    for (const item of filtered) {
+      const isSelected = selected && item.id === selected.id;
+      const btn = el("button", {
+        class: "rc-case-item" + (isSelected ? " selected" : ""),
+        type: "button",
+        "data-case-id": item.id,
+        "data-pass": item.pass === null ? "null" : String(item.pass),
+        "aria-current": isSelected ? "true" : null,
+        "aria-label": "查看用例 " + item.id + "：" + item.title,
+        onclick: () => rcNavigateToCase(item.id, true)
+      }, [
+        el("span", { class: "rc-dot rc-dot-" + item.badge.dotClass, "aria-hidden": "true" }),
+        item.numberText ? el("span", { class: "rc-case-number", text: item.numberText }) : null,
+        el("span", { class: "rc-case-main" }, [
+          el("span", { class: "rc-case-title", text: (item.title || item.id).replace(/^#\d+\s+/, "") }),
+          el("span", { class: "rc-case-id-text dim small", text: item.id })
+        ]),
+        el("span", { class: "rc-case-summary", text: item.summaryText || item.badge.label })
+      ]);
+      list.appendChild(btn);
+    }
+    listPanel.appendChild(list);
+    layout.appendChild(listPanel);
+
+    if (selected) {
+      layout.appendChild(rcBuildDetail(selected, rcState));
+    } else {
+      layout.appendChild(el("section", { class: "panel rc-detail", id: "rc-detail" }, [
+        el("p", { class: "empty", text: "尚未采集渲染比对数据，请先运行 npm run refresh" })
+      ]));
+    }
+    frag.appendChild(layout);
+
+    const filteredIds = filtered.map((item) => item.id);
+    const currentId = selected ? selected.id : null;
+    rcAttachKeyboard(() => filteredIds, () => currentId);
+    return frag;
+  }
+
   function renderExperimentsPage(report) {
     const model = experimentCardsModel(report);
     const frag = document.createDocumentFragment();
@@ -2405,6 +2941,7 @@
 
   function renderView(opts) {
     const o = opts || {};
+    if (!state.route || state.route.page !== "render") rcDetachKeyboard();
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
     const view = document.getElementById("view");
     if (!view) return;
@@ -2431,6 +2968,7 @@
     if (state.route.page === "raw") view.appendChild(renderRawPage(state.report));
     else if (state.route.page === "m0b") view.appendChild(renderM0bPage(state.report));
     else if (state.route.page === "experiments") view.appendChild(renderExperimentsPage(state.report));
+    else if (state.route.page === "render") view.appendChild(renderRenderComparePage(state.report, state.route));
     else if (state.route.page === "template" || state.route.page === "game") view.appendChild(renderGamePage(state.report, state.route));
     else view.appendChild(renderOverview(state.report));
 
@@ -2474,6 +3012,14 @@
     const prevPage = state.route && state.route.page;
     const prevGame = state.route && state.route.gameId;
     state.route = parseRoute(location.hash);
+    if (state.route.page === "render") {
+      const routedId = state.route.renderCaseId || null;
+      if (state.renderCompare.caseId !== routedId) {
+        state.renderCompare.caseId = routedId;
+        state.renderCompare.viewKey = null;
+        state.renderCompare.viewMode = "single";
+      }
+    }
     const sameGame = prevGame === state.route.gameId && (prevPage === "game" || prevPage === "template");
     renderView({ preserveScroll: sameGame });
     if (typeof window !== "undefined") {
@@ -2518,7 +3064,13 @@
     safeRawHref: safeRawHref,
     safeLabAssetHref: safeLabAssetHref,
     m0bSummaryModel: m0bSummaryModel,
-    experimentCardsModel: experimentCardsModel
+    experimentCardsModel: experimentCardsModel,
+    renderCompareModel: renderCompareModel,
+    rcFilteredCases: rcFilteredCases,
+    rcDefaultCaseId: rcDefaultCaseId,
+    navigateTo: navigateTo,
+    renderView: renderView,
+    getState: () => state
   };
 
   if (document.readyState === "loading") {

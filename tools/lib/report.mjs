@@ -266,7 +266,7 @@ export function applyPhaseEvidence(phases, phaseUpdates) {
 
 export function extendReportWithExtra(baseReport, extra) {
   if (!extra || !extra.present) return baseReport;
-  return {
+  const report = {
     schemaVersion: baseReport.schemaVersion,
     generatedAt: baseReport.generatedAt,
     generatedAtPolicy: baseReport.generatedAtPolicy,
@@ -278,4 +278,6 @@ export function extendReportWithExtra(baseReport, extra) {
     m0b: extra.m0b,
     experiments: extra.experiments
   };
+  if (extra.renderingComparison) report.renderingComparison = extra.renderingComparison;
+  return report;
 }

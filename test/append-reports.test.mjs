@@ -162,8 +162,9 @@ test("真实完整 ../audit：新增 5 条可选实验全部收录、指标与�
     assert.equal(domP0.metrics.selfCheckGatesPassed, domP0Src.selfCheck.gatesPassed);
     assert.equal(domP0.metrics.mismatchTotal, domP0Src.mismatchList.length);
     assert.equal(domP0.metrics.findingCount, domP0Src.findings.length);
-    assert.ok(domP0.summary.includes("M102") && domP0.summary.includes("M106/M107") && domP0.summary.includes("基线实测"));
-    assert.ok(domP0.caveats.some((c) => c.includes("M102 基线轮报告") && c.includes("M106/M107") && c.includes("基线实测")));
+    assert.equal(domP0.metrics.mission, domP0Src.mission);
+    assert.ok(domP0.summary.includes(String(domP0Src.mission)) && domP0.summary.includes("落盘数字为"));
+    assert.ok(domP0.caveats.some((c) => c.includes("源 JSON 落盘时的通过率") && c.includes("不能用后续代码修复去推断")));
 
     const gl = byId["gl-counter-gate-verify"];
     assert.equal(gl.status, "prototype-measured");

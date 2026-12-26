@@ -73,10 +73,10 @@ test("M46 新分区路由 parseRoute / formatRoute 往返、未知回退与侧�
   assert.ok(html.includes('<a class="nav-link" href="#/m0b" data-nav="m0b"'));
   assert.ok(html.includes('data-nav="experiments"'));
   assert.ok(html.includes('href="#/experiments"'));
-  for (const label of ["① 阶段总览", "② M0a 模板审计", "③ M0b 运行时实测", "④ 实验与原型实测", "⑤ 原始报告与门禁口径"]) {
+  for (const label of ["① 阶段总览", "② M0a 模板审计", "③ M0b 运行时实测", "④ 实验与原型实测", "⑤ 渲染比对", "⑥ 原始报告与门禁口径"]) {
     assert.ok(html.includes(label), "index.html 缺少导航文案 " + label);
   }
-  const orderKeys = ['data-nav="overview"', 'data-nav="m0a-games"', 'data-nav="m0b"', 'data-nav="experiments"', 'data-nav="raw"'];
+  const orderKeys = ['data-nav="overview"', 'data-nav="m0a-games"', 'data-nav="m0b"', 'data-nav="experiments"', 'data-nav="render"', 'data-nav="raw"'];
   for (let i = 1; i < orderKeys.length; i++) {
     assert.ok(html.indexOf(orderKeys[i - 1]) < html.indexOf(orderKeys[i]), "导航顺序错误：" + orderKeys.join(" < "));
   }
@@ -84,6 +84,7 @@ test("M46 新分区路由 parseRoute / formatRoute 往返、未知回退与侧�
   const js = read("app.js");
   assert.ok(js.includes('state.route.page === "m0b"') && js.includes("renderM0bPage(state.report)"));
   assert.ok(js.includes('state.route.page === "experiments"') && js.includes("renderExperimentsPage(state.report)"));
+  assert.ok(js.includes('state.route.page === "render"') && js.includes("renderRenderComparePage(state.report, state.route)"));
   assert.ok(!js.includes("其他后续实验扩展位 experiments"), "旧占位标题应已移除");
   assert.ok(!js.includes("实测实验尚未写入"), "旧占位文案应已移除");
   assert.ok(js.includes('href: "#/experiments"') && js.includes('href: "#/m0b"'), "renderRawPage 应提供跳转链接");

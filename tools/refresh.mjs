@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { HELP_TEXT, parseCliArgs, refresh, resolveAuditRoot } from "./lib/refresh.mjs";
+import { HELP_TEXT, parseCliArgs, refresh, resolveAuditRoot, resolveSwitchLabRoot } from "./lib/refresh.mjs";
 import { isMainModule } from "./lib/util.mjs";
 
 if (isMainModule(import.meta.url)) {
@@ -25,7 +25,12 @@ if (isMainModule(import.meta.url)) {
       envValue: process.env.AUDIT_ROOT,
       packageRoot
     });
-    const result = refresh({ packageRoot, auditRoot });
+    const switchLabRoot = resolveSwitchLabRoot({
+      cliValue: args.switchLabRoot,
+      envValue: process.env.SWITCH_LAB_ROOT,
+      packageRoot
+    });
+    const result = refresh({ packageRoot, auditRoot, switchLabRoot });
     const { report } = result;
     const overall = report.m0a.overall;
     const templateGroups = overall.coverageByKey.templateSourceId.estimated.groupCount;
@@ -43,6 +48,10 @@ if (isMainModule(import.meta.url)) {
     }
     if (Array.isArray(report.experiments) && report.experiments.length > 0) {
       console.log("[audit-lab] experiments：" + report.experiments.map((item) => item.id + "=" + item.status).join(" · "));
+    }
+    if (report.renderingComparison) {
+      const s = report.renderingComparison.summary;
+      console.log("[audit-lab] 渲染比对：" + s.groupCount + " 组 · 共 " + s.total + " 条（通过 " + s.pass + " · 未通过 " + s.fail + " · 未判定 " + s.unmarked + "）");
     }
   } catch (error) {
     console.error("[audit-lab] " + error.message);
