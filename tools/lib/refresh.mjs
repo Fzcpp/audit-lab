@@ -172,6 +172,37 @@ export function loadM0aSources(auditRoot) {
   };
 }
 
+export function computeLatestReportDate(m0aResults, extra) {
+  const dates = [];
+  const pushFrom = (obj) => {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return;
+    for (const key of ["generatedAt", "startedAt", "finishedAt", "capturedAt", "updatedAt"]) {
+      const v = obj[key];
+      if (typeof v === "string") {
+        const m = v.trim().match(/^(\d{4}-\d{2}-\d{2})/);
+        if (m) dates.push(m[1]);
+      }
+    }
+  };
+  let hasExtraDate = false;
+  if (extra && extra.rawFiles && typeof extra.rawFiles.forEach === "function") {
+    extra.rawFiles.forEach((bytes, rawRel) => {
+      if (typeof rawRel !== "string" || !rawRel.endsWith(".json")) return;
+      try {
+        const before = dates.length;
+        pushFrom(JSON.parse(Buffer.isBuffer(bytes) ? bytes.toString("utf8") : String(bytes)));
+        if (dates.length > before) hasExtraDate = true;
+      } catch {
+        // 非对象或无顶层时间戳的原始 JSON 跳过，不影响刷新
+      }
+    });
+  }
+  if (!hasExtraDate) return null;
+  pushFrom(m0aResults);
+  if (!dates.length) return null;
+  return dates.sort()[dates.length - 1];
+}
+
 export function refresh({ packageRoot, auditRoot, switchLabRoot = null }) {
   if (!isNonEmptyString(packageRoot)) throw new Error("refresh 需要 packageRoot");
   if (!isNonEmptyString(auditRoot)) throw new Error("refresh 需要 auditRoot");
@@ -190,6 +221,11 @@ export function refresh({ packageRoot, auditRoot, switchLabRoot = null }) {
 
   const extra = collectExtraReports(auditRoot, { switchLabRoot });
   const report = extendReportWithExtra(baseReport, extra);
+  const latestReportDate = computeLatestReportDate(sources.results, extra);
+  if (latestReportDate) {
+    report.latestReportDate = latestReportDate;
+    report.latestReportDatePolicy = "latestReportDate 取本次收集各源报告 JSON 顶层时间戳的最大日期 YYYY-MM-DD（generatedAt 仍取 m0a 日期），不使用运行期时钟，同源重复刷新字节一致";
+  }
 
   const dataDir = path.join(packageRoot, "data");
   const rawDir = path.join(dataDir, "raw");

@@ -663,7 +663,8 @@ test("向后兼容：仅含 M0a 的 audit 根跨目录字节一致，与纯 M0a 
     for (const p of report.phases.slice(1)) assert.equal(Object.hasOwn(p, "evidenceStatus"), false);
 
     const built = buildSite({ root: project, warn: () => {} });
-    assert.deepEqual(built.rawPointers, ["data/raw/M0A-REPORT.md?v=1cf9511fe7", "data/raw/m0a-results.json?v=4c6826c74b"]);
+    const vOf = (name) => createHash("sha256").update(readFileSync(path.join(project, "data", "raw", name))).digest("hex").slice(0, 10);
+    assert.deepEqual(built.rawPointers, ["data/raw/M0A-REPORT.md?v=" + vOf("M0A-REPORT.md"), "data/raw/m0a-results.json?v=" + vOf("m0a-results.json")]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(second.dir, { recursive: true, force: true });

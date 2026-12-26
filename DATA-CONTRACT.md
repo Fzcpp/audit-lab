@@ -75,6 +75,8 @@ data/
 | `schemaVersion` | string | 固定 `"audit-lab-1"`；追加式扩展保持版本不变，破坏性变更才递增 |
 | `generatedAt` | string | 取源报告 M0a 的 `generatedAt`（`YYYY-MM-DD`），**不使用运行期时间**，保证重复运行字节一致 |
 | `generatedAtPolicy` | string | 生成日期口径说明 |
+| `latestReportDate` | string | 本次收集各源报告 JSON 顶层时间戳的最大日期（`YYYY-MM-DD`），代表最新源报告生成日 |
+| `latestReportDatePolicy` | string | `latestReportDate` 计算口径说明（不使用运行期时钟，同源重复刷新字节一致） |
 | `source` | object | 来源块（generatedFrom 信息）：相对路径标签 + sha256 + 基线 commit，详见 §3 |
 | `methodSummary` | string | 源报告的方法摘要（纯静态扫描、不跑浏览器等） |
 | `methodology` | object | 源报告完整方法论：`productionSource`、`innerHtmlAccounting`、`templateSourceId`、`shapeKeys`、`slots`、`weights`、`coverage`、`loopBoundEstimate`、`cssDeps`、`gate`、`limitations` 等 |

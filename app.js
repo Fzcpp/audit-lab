@@ -1163,7 +1163,8 @@
     const m0a = report.m0a || {};
     const totals = (m0a.overall && m0a.overall.innerHtmlTotals) || {};
     meta.appendChild(el("span", { class: "chip ok", text: "schema " + (report.schemaVersion || "—") }));
-    meta.appendChild(el("span", { class: "chip", text: "报告日期 " + (report.generatedAt || "—") }));
+    meta.appendChild(el("span", { class: "chip ok", text: "最新报告日期 " + (report.latestReportDate || report.generatedAt || "—") }));
+    meta.appendChild(el("span", { class: "chip", text: "M0a 源报告日期 " + (report.generatedAt || "—") }));
     meta.appendChild(el("span", { class: "chip", text: (totals.innerHtmlNonEmptyCount !== undefined ? totals.innerHtmlNonEmptyCount : "—") + " 非空 / " + (totals.htmlFragmentCount !== undefined ? totals.htmlFragmentCount : "—") + " 片段" }));
     const hasM0bEvidence = Boolean(report.m0b && (report.m0b.evidenceStatus === "measured" || report.m0b.evidenceStatus === "partial"));
     meta.appendChild(el("span", {
@@ -1364,7 +1365,7 @@
         el("h2", { text: "阶段总览 · M0a 组件模板静态审计" }),
         verdictBadge(conc)
       ]),
-      el("p", { text: "数据契约 " + (report.schemaVersion || "—") + " · 生成日期口径：" + (report.generatedAtPolicy || report.generatedAt || "—") })
+      el("p", { text: "数据契约 " + (report.schemaVersion || "—") + " · 生成日期口径：" + (report.generatedAtPolicy || report.generatedAt || "—") + (report.latestReportDatePolicy ? "；" + report.latestReportDatePolicy : "") })
     ]));
 
     const sat = conc.saturation || {};
@@ -2076,6 +2077,7 @@
       ["schemaVersion（看板契约）", report.schemaVersion || "—"],
       ["m0aSchema（源报告 schema）", source.m0aSchema || "—"],
       ["generatedAt / m0aGeneratedAt", (report.generatedAt || "—") + " / " + (source.m0aGeneratedAt || "—")],
+      ["latestReportDate（各源报告最大日期）", report.latestReportDate || "—"],
       ["typoraBaselineCommit（短 12 位）", shortSha(source.typoraBaselineCommit, 12) + "（完整：" + (source.typoraBaselineCommit || "—") + "）"],
       ["sourceResultSha256（前 12 位）", shortSha(source.sourceResultSha256, 12) + "（完整：" + (source.sourceResultSha256 || "—") + "）"],
       ["sourceReportMdSha256（前 12 位）", shortSha(source.sourceReportMdSha256, 12)],

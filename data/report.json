@@ -1,14 +1,14 @@
 {
   "schemaVersion": "audit-lab-1",
-  "generatedAt": "2026-12-24",
+  "generatedAt": "2026-12-26",
   "generatedAtPolicy": "generatedAt 取源报告 m0a 的 generatedAt（YYYY-MM-DD），不使用运行期时间，保证重复运行输出字节一致",
   "source": {
     "m0aSchema": "m0a-static-1",
-    "m0aGeneratedAt": "2026-12-24",
+    "m0aGeneratedAt": "2026-12-26",
     "sourceReportRel": "../audit/reports/m0a/m0a-results.json",
-    "sourceResultSha256": "4c6826c74be1dad802fbb103591b97f563da55b96b9730d529f4e88326c040ab",
+    "sourceResultSha256": "bf303cbddcbab7a66303b63b608317989c862b2513addb670fd1ff2db7b18af7",
     "sourceReportMdRel": "../audit/reports/m0a/M0A-REPORT.md",
-    "sourceReportMdSha256": "1cf9511fe7d3f6ba3fc653ef5ad770ab520426567f5feee258557119a61a4340",
+    "sourceReportMdSha256": "91d4bac86da0443e17676c3f7a28acd79cc52c34c5d2f2ea0e62b77989a9556e",
     "typoraBaselineRel": "../audit/typora-baseline.json",
     "typoraBaselineCommit": "c8b2f0486828f30492b4a9345bcd1f486a4a868e",
     "auditCommit": null
@@ -12111,8 +12111,8 @@
       }
     ],
     "raw": {
-      "md": "data/raw/M0A-REPORT.md?v=1cf9511fe7",
-      "json": "data/raw/m0a-results.json?v=4c6826c74b"
+      "md": "data/raw/M0A-REPORT.md?v=91d4bac86d",
+      "json": "data/raw/m0a-results.json?v=bf303cbddc"
     }
   },
   "m0b": {
@@ -12991,7 +12991,7 @@
       "phase": "M1",
       "name": "M1 批 A WebGL2 实例合批原型实测",
       "status": "prototype-measured",
-      "summary": "M1 批 A WebGL2 原型实测（夹具）：每帧 draw calls DPR1/DPR2=6/6（目标 ≤10，达标=true）；K=200 均摊 JS 更新 0.1060 ms / 0.1150 ms；DPR1 paintDiffRatio(base)=0.0185%；证据性质为单夹具原型实测，非完整 M1 门禁验收（已附 BATCH-PROTOTYPE-REPORT.md）。",
+      "summary": "M1 批 A WebGL2 原型实测（夹具）：每帧 draw calls DPR1/DPR2=6/6（目标 ≤10，达标=true）；K=200 均摊 JS 更新 0.1185 ms / 0.1315 ms；DPR1 paintDiffRatio(base)=0.0185%；证据性质为单夹具原型实测，非完整 M1 门禁验收（已附 BATCH-PROTOTYPE-REPORT.md）。",
       "metrics": {
         "schemaVersion": 1,
         "kind": "audit-batch-prototype-report",
@@ -13021,10 +13021,10 @@
         "updateLoop": {
           "dpr1": {
             "iterations": 200,
-            "totalMs": 21.2,
-            "avgUpdateMs": 0.106,
-            "avgFieldWriteMs": 0.0515,
-            "avgSubmitMs": 0.0545,
+            "totalMs": 23.7,
+            "avgUpdateMs": 0.1185,
+            "avgFieldWriteMs": 0.0565,
+            "avgSubmitMs": 0.062,
             "avgBufferSubDataCalls": 7,
             "avgBufferSubDataBytes": 112,
             "avgChangedBlocks": 7,
@@ -13035,10 +13035,10 @@
           },
           "dpr2": {
             "iterations": 200,
-            "totalMs": 23,
-            "avgUpdateMs": 0.115,
-            "avgFieldWriteMs": 0.053,
-            "avgSubmitMs": 0.062,
+            "totalMs": 26.3,
+            "avgUpdateMs": 0.1315,
+            "avgFieldWriteMs": 0.0615,
+            "avgSubmitMs": 0.07,
             "avgBufferSubDataCalls": 7,
             "avgBufferSubDataBytes": 112,
             "avgChangedBlocks": 7,
@@ -13135,8 +13135,8 @@
         }
       },
       "artifacts": [
-        "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=d438902e74",
-        "data/raw/experiments/m1/batch-prototype.json?v=3fe13852ce",
+        "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=fda56a5835",
+        "data/raw/experiments/m1/batch-prototype.json?v=ae6112b240",
         "data/raw/experiments/m1/batch-prototype/dpr1/diff-updated.png?v=5d04533a44",
         "data/raw/experiments/m1/batch-prototype/dpr1/diff.png?v=63004c0ac0",
         "data/raw/experiments/m1/batch-prototype/dpr1/fixture-updated.png?v=d09c15aa96",
@@ -13162,13 +13162,13 @@
       "artifactSources": [
         {
           "sourceRel": "../audit/reports/m1/BATCH-PROTOTYPE-REPORT.md",
-          "sha256": "d438902e74ac43cb84decf1d33777e3eb8501bf428f262ed540d11b1ad86233a",
-          "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=d438902e74"
+          "sha256": "fda56a5835756a3a9ca42bef574edc76de520a2654c24b18945234c1e42daddc",
+          "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=fda56a5835"
         },
         {
           "sourceRel": "../audit/reports/m1/batch-prototype.json",
-          "sha256": "3fe13852ce3750d03ecc099c36c4a4df7b5d85ada1cd1e663ca51baffe9184f4",
-          "raw": "data/raw/experiments/m1/batch-prototype.json?v=3fe13852ce"
+          "sha256": "ae6112b240dac2f7dccf196c2f90e9ec05b3e2fb6c89ebf2ec305a81343cba3e",
+          "raw": "data/raw/experiments/m1/batch-prototype.json?v=ae6112b240"
         },
         {
           "sourceRel": "../audit/reports/m1/batch-prototype/dpr1/diff-updated.png",
@@ -13251,76 +13251,89 @@
       "phase": "M1",
       "name": "M1 mountIR 显式挂载原型实测",
       "status": "prototype-measured",
-      "summary": "mountIR 原型结果已收入（结构化 JSON 可用，提取数值/计数指标 4 项、数组计数 1 项）；详细口径见原始报告链接。",
+      "summary": "mountIR 原型结果已收入（结构化 JSON 可用，提取数值/计数指标 5 项、数组计数 1 项）；详细口径见原始报告链接。",
       "metrics": {
-        "generatedAt": "2026-12-24T13:17:29.178Z",
-        "chromeExecutable": "playwright-default",
-        "browserVersion": "140.0.7339.16",
+        "generatedAt": "2026-12-26T06:16:09.263Z",
+        "kernelMode": "prototype",
+        "windowDeclaration": "非 chrome.lock 独占窗的 M1 原型实测参考，非正式达标窗。",
+        "browserVersion": "159.0.8154.113",
         "prototypeFunctionalAllPass": true,
-        "prototypeFunctionalChecksCount": 31
+        "prototypeFunctionalChecksCount": 40
       },
       "artifacts": [
-        "data/raw/experiments/mountir/MOUNTIR-PROTOTYPE-REPORT.md?v=297602b58f",
-        "data/raw/experiments/mountir/mountir-results.json?v=fd2f811787",
-        "data/raw/experiments/mountir/screenshots/dpr1-initial.png?v=745f4cf8c2",
-        "data/raw/experiments/mountir/screenshots/dpr1-scroll-end.png?v=9eff0d815b",
-        "data/raw/experiments/mountir/screenshots/dpr1-updated.png?v=dadaabdd06",
-        "data/raw/experiments/mountir/screenshots/dpr2-initial.png?v=ead86531de",
-        "data/raw/experiments/mountir/screenshots/dpr2-scroll-end.png?v=7f23df6aa2",
-        "data/raw/experiments/mountir/screenshots/dpr2-updated.png?v=a7e90ec486"
+        "data/raw/experiments/mountir/mountir-measurement-bundle.json?v=8879f1c1d9",
+        "data/raw/experiments/mountir/MOUNTIR-MEASUREMENT-BUNDLE.md?v=ece2566efa",
+        "data/raw/experiments/mountir/MOUNTIR-PROTOTYPE-REPORT.md?v=169b9ade4b",
+        "data/raw/experiments/mountir/mountir-results.json?v=40890ab23c",
+        "data/raw/experiments/mountir/screenshots/dpr1-initial.png?v=0310f6852b",
+        "data/raw/experiments/mountir/screenshots/dpr1-scroll-end.png?v=10bc4c008e",
+        "data/raw/experiments/mountir/screenshots/dpr1-updated.png?v=4d32c661e8",
+        "data/raw/experiments/mountir/screenshots/dpr2-initial.png?v=abb163be09",
+        "data/raw/experiments/mountir/screenshots/dpr2-scroll-end.png?v=f66de5fa26",
+        "data/raw/experiments/mountir/screenshots/dpr2-updated.png?v=c757be73d0"
       ],
       "caveats": [
         "mountIR 原型指标摘自源 JSON，完整 M1 门禁是否通过以源报告 verdict 与统一门文档为准"
       ],
       "artifactSources": [
         {
+          "sourceRel": "../audit/reports/mountir/mountir-measurement-bundle.json",
+          "sha256": "8879f1c1d9464f98d9a76a90e6fcae06e0d8f53441377ba8f57ccc17e7516cb4",
+          "raw": "data/raw/experiments/mountir/mountir-measurement-bundle.json?v=8879f1c1d9"
+        },
+        {
+          "sourceRel": "../audit/reports/mountir/MOUNTIR-MEASUREMENT-BUNDLE.md",
+          "sha256": "ece2566efa2100854d9fed10f35f8b30f3fe47ad789ceb641d5e010f7746ac0f",
+          "raw": "data/raw/experiments/mountir/MOUNTIR-MEASUREMENT-BUNDLE.md?v=ece2566efa"
+        },
+        {
           "sourceRel": "../audit/reports/mountir/MOUNTIR-PROTOTYPE-REPORT.md",
-          "sha256": "297602b58f906e7638fe1a6f8b766acd1d24b3e690d92a9e9e470078f6f8b6aa",
-          "raw": "data/raw/experiments/mountir/MOUNTIR-PROTOTYPE-REPORT.md?v=297602b58f"
+          "sha256": "169b9ade4b4e7b62e99686d32f679adbaa69f7df364ae8539cef8ae7b2253ab6",
+          "raw": "data/raw/experiments/mountir/MOUNTIR-PROTOTYPE-REPORT.md?v=169b9ade4b"
         },
         {
           "sourceRel": "../audit/reports/mountir/mountir-results.json",
-          "sha256": "fd2f81178769b86f1fb84e8cfa9caf4707bff4ad387efa3e91e85965c3d2bbad",
-          "raw": "data/raw/experiments/mountir/mountir-results.json?v=fd2f811787"
+          "sha256": "40890ab23ccb103d8a3fa6d1eaaa08c02f2b77daf223c68db02760b7b9c7c73d",
+          "raw": "data/raw/experiments/mountir/mountir-results.json?v=40890ab23c"
         },
         {
           "sourceRel": "../audit/reports/mountir/screenshots/dpr1-initial.png",
-          "sha256": "745f4cf8c229e5b003035e454d6ee48d879999e380807c993b540eb087041242",
-          "raw": "data/raw/experiments/mountir/screenshots/dpr1-initial.png?v=745f4cf8c2"
+          "sha256": "0310f6852b9833c06bd7b0690edd11f1045ba2982e2f25dbf5ef5aba879138da",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr1-initial.png?v=0310f6852b"
         },
         {
           "sourceRel": "../audit/reports/mountir/screenshots/dpr1-scroll-end.png",
-          "sha256": "9eff0d815bdf341f80584916541d9c17084b5e5c0323caf11b7e6745cbfff848",
-          "raw": "data/raw/experiments/mountir/screenshots/dpr1-scroll-end.png?v=9eff0d815b"
+          "sha256": "10bc4c008e42182db6d4b5c112bf947cb8bfeb609c44a59d62023cdc15a42c4b",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr1-scroll-end.png?v=10bc4c008e"
         },
         {
           "sourceRel": "../audit/reports/mountir/screenshots/dpr1-updated.png",
-          "sha256": "dadaabdd0697e8cf58d06fcb15e501e4890eab708ab89ee754b6b285df002c07",
-          "raw": "data/raw/experiments/mountir/screenshots/dpr1-updated.png?v=dadaabdd06"
+          "sha256": "4d32c661e8cecd7d5d4f3712414ba7f8306c10f172172a1132e9521bebce8abb",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr1-updated.png?v=4d32c661e8"
         },
         {
           "sourceRel": "../audit/reports/mountir/screenshots/dpr2-initial.png",
-          "sha256": "ead86531de5aa7c20848996fe316c892feb3454c49fa115839eb55e0403c7eae",
-          "raw": "data/raw/experiments/mountir/screenshots/dpr2-initial.png?v=ead86531de"
+          "sha256": "abb163be0969c97f66370c13e68eb8687c4b487c8ee847a42c0da62d415f625a",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr2-initial.png?v=abb163be09"
         },
         {
           "sourceRel": "../audit/reports/mountir/screenshots/dpr2-scroll-end.png",
-          "sha256": "7f23df6aa25b8e6bf013f4ead7890897d3248c5b14051eaade95a3d27a65c8f5",
-          "raw": "data/raw/experiments/mountir/screenshots/dpr2-scroll-end.png?v=7f23df6aa2"
+          "sha256": "f66de5fa2661cc55f1c183f63e59811cde46ddb3b8a2a1a7b663493cb11468da",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr2-scroll-end.png?v=f66de5fa26"
         },
         {
           "sourceRel": "../audit/reports/mountir/screenshots/dpr2-updated.png",
-          "sha256": "a7e90ec486b6ae239796511b955cecb813153fa04c3088c9fd0e49a904a7092a",
-          "raw": "data/raw/experiments/mountir/screenshots/dpr2-updated.png?v=a7e90ec486"
+          "sha256": "c757be73d0aca83b6ca249a50c16e1687ae4791594e9bf21479826b144a5fa3d",
+          "raw": "data/raw/experiments/mountir/screenshots/dpr2-updated.png?v=c757be73d0"
         }
       ],
       "images": {
-        "reports/mountir/screenshots/dpr1-initial.png": "data/raw/experiments/mountir/screenshots/dpr1-initial.png?v=745f4cf8c2",
-        "reports/mountir/screenshots/dpr1-scroll-end.png": "data/raw/experiments/mountir/screenshots/dpr1-scroll-end.png?v=9eff0d815b",
-        "reports/mountir/screenshots/dpr1-updated.png": "data/raw/experiments/mountir/screenshots/dpr1-updated.png?v=dadaabdd06",
-        "reports/mountir/screenshots/dpr2-initial.png": "data/raw/experiments/mountir/screenshots/dpr2-initial.png?v=ead86531de",
-        "reports/mountir/screenshots/dpr2-scroll-end.png": "data/raw/experiments/mountir/screenshots/dpr2-scroll-end.png?v=7f23df6aa2",
-        "reports/mountir/screenshots/dpr2-updated.png": "data/raw/experiments/mountir/screenshots/dpr2-updated.png?v=a7e90ec486"
+        "reports/mountir/screenshots/dpr1-initial.png": "data/raw/experiments/mountir/screenshots/dpr1-initial.png?v=0310f6852b",
+        "reports/mountir/screenshots/dpr1-scroll-end.png": "data/raw/experiments/mountir/screenshots/dpr1-scroll-end.png?v=10bc4c008e",
+        "reports/mountir/screenshots/dpr1-updated.png": "data/raw/experiments/mountir/screenshots/dpr1-updated.png?v=4d32c661e8",
+        "reports/mountir/screenshots/dpr2-initial.png": "data/raw/experiments/mountir/screenshots/dpr2-initial.png?v=abb163be09",
+        "reports/mountir/screenshots/dpr2-scroll-end.png": "data/raw/experiments/mountir/screenshots/dpr2-scroll-end.png?v=f66de5fa26",
+        "reports/mountir/screenshots/dpr2-updated.png": "data/raw/experiments/mountir/screenshots/dpr2-updated.png?v=c757be73d0"
       }
     },
     {
@@ -17957,13 +17970,13 @@
         "sources": [
           {
             "sourceRel": "../audit/reports/m1/batch-prototype.json",
-            "sha256": "3fe13852ce3750d03ecc099c36c4a4df7b5d85ada1cd1e663ca51baffe9184f4",
-            "raw": "data/raw/experiments/m1/batch-prototype.json?v=3fe13852ce"
+            "sha256": "ae6112b240dac2f7dccf196c2f90e9ec05b3e2fb6c89ebf2ec305a81343cba3e",
+            "raw": "data/raw/experiments/m1/batch-prototype.json?v=ae6112b240"
           },
           {
             "sourceRel": "../audit/reports/m1/BATCH-PROTOTYPE-REPORT.md",
-            "sha256": "d438902e74ac43cb84decf1d33777e3eb8501bf428f262ed540d11b1ad86233a",
-            "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=d438902e74"
+            "sha256": "fda56a5835756a3a9ca42bef574edc76de520a2654c24b18945234c1e42daddc",
+            "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=fda56a5835"
           },
           {
             "sourceRel": "../audit/reports/m1/batch-prototype/dpr1/fixture.png",
@@ -18039,13 +18052,13 @@
         "sources": [
           {
             "sourceRel": "../audit/reports/m1/batch-prototype.json",
-            "sha256": "3fe13852ce3750d03ecc099c36c4a4df7b5d85ada1cd1e663ca51baffe9184f4",
-            "raw": "data/raw/experiments/m1/batch-prototype.json?v=3fe13852ce"
+            "sha256": "ae6112b240dac2f7dccf196c2f90e9ec05b3e2fb6c89ebf2ec305a81343cba3e",
+            "raw": "data/raw/experiments/m1/batch-prototype.json?v=ae6112b240"
           },
           {
             "sourceRel": "../audit/reports/m1/BATCH-PROTOTYPE-REPORT.md",
-            "sha256": "d438902e74ac43cb84decf1d33777e3eb8501bf428f262ed540d11b1ad86233a",
-            "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=d438902e74"
+            "sha256": "fda56a5835756a3a9ca42bef574edc76de520a2654c24b18945234c1e42daddc",
+            "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=fda56a5835"
           },
           {
             "sourceRel": "../audit/reports/m1/batch-prototype/dpr2/fixture.png",
@@ -18121,13 +18134,13 @@
         "sources": [
           {
             "sourceRel": "../audit/reports/m1/batch-prototype.json",
-            "sha256": "3fe13852ce3750d03ecc099c36c4a4df7b5d85ada1cd1e663ca51baffe9184f4",
-            "raw": "data/raw/experiments/m1/batch-prototype.json?v=3fe13852ce"
+            "sha256": "ae6112b240dac2f7dccf196c2f90e9ec05b3e2fb6c89ebf2ec305a81343cba3e",
+            "raw": "data/raw/experiments/m1/batch-prototype.json?v=ae6112b240"
           },
           {
             "sourceRel": "../audit/reports/m1/BATCH-PROTOTYPE-REPORT.md",
-            "sha256": "d438902e74ac43cb84decf1d33777e3eb8501bf428f262ed540d11b1ad86233a",
-            "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=d438902e74"
+            "sha256": "fda56a5835756a3a9ca42bef574edc76de520a2654c24b18945234c1e42daddc",
+            "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=fda56a5835"
           },
           {
             "sourceRel": "../audit/reports/m1/batch-prototype/dpr1/fixture-updated.png",
@@ -18203,13 +18216,13 @@
         "sources": [
           {
             "sourceRel": "../audit/reports/m1/batch-prototype.json",
-            "sha256": "3fe13852ce3750d03ecc099c36c4a4df7b5d85ada1cd1e663ca51baffe9184f4",
-            "raw": "data/raw/experiments/m1/batch-prototype.json?v=3fe13852ce"
+            "sha256": "ae6112b240dac2f7dccf196c2f90e9ec05b3e2fb6c89ebf2ec305a81343cba3e",
+            "raw": "data/raw/experiments/m1/batch-prototype.json?v=ae6112b240"
           },
           {
             "sourceRel": "../audit/reports/m1/BATCH-PROTOTYPE-REPORT.md",
-            "sha256": "d438902e74ac43cb84decf1d33777e3eb8501bf428f262ed540d11b1ad86233a",
-            "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=d438902e74"
+            "sha256": "fda56a5835756a3a9ca42bef574edc76de520a2654c24b18945234c1e42daddc",
+            "raw": "data/raw/experiments/m1/BATCH-PROTOTYPE-REPORT.md?v=fda56a5835"
           },
           {
             "sourceRel": "../audit/reports/m1/batch-prototype/dpr2/fixture-updated.png",
@@ -34547,5 +34560,7 @@
         }
       }
     ]
-  }
+  },
+  "latestReportDate": "2026-12-26",
+  "latestReportDatePolicy": "latestReportDate 取本次收集各源报告 JSON 顶层时间戳的最大日期 YYYY-MM-DD（generatedAt 仍取 m0a 日期），不使用运行期时钟，同源重复刷新字节一致"
 }

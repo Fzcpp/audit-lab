@@ -27,11 +27,6 @@ const isM0aOnlyReport = (bytes) => {
   const parsed = JSON.parse(Buffer.from(bytes).toString("utf8"));
   return !Object.hasOwn(parsed, "m0b") && Array.isArray(parsed.experiments) && parsed.experiments.length === 0;
 };
-const EXPECTED_LF_SHA256 = {
-  json: "4c6826c74be1dad802fbb103591b97f563da55b96b9730d529f4e88326c040ab",
-  md: "1cf9511fe7d3f6ba3fc653ef5ad770ab520426567f5feee258557119a61a4340"
-};
-
 function makeTempProject() {
   const dir = mkdtempSync(path.join(os.tmpdir(), "audit-lab-refresh-"));
   cpSync(path.join(pkgRoot, "tools"), path.join(dir, "tools"), { recursive: true });
@@ -108,7 +103,8 @@ test("真实 ../audit：连续两次 refresh 输出字节一致，关键字段�
 
     const report = JSON.parse(bytes1.toString("utf8"));
     assert.equal(report.schemaVersion, "audit-lab-1");
-    assert.equal(report.generatedAt, "2026-12-24");
+    assert.match(report.generatedAt, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(report.generatedAt, report.source.m0aGeneratedAt);
     assert.equal(report.m0a.games.length, 4);
     assert.deepEqual(report.m0a.games.map((game) => game.id), ["clash-royale", "boxhead", "brick-breaker", "sheep-sheep"]);
     assert.deepEqual(report.m0a.cutoffs, [10, 20, 50]);
@@ -143,10 +139,11 @@ test("真实 ../audit：连续两次 refresh 输出字节一致，关键字段�
 
     const jsonSha = sha256(rawJson);
     const mdSha = sha256(rawMd);
-    assert.equal(jsonSha, EXPECTED_LF_SHA256.json, "sourceResultSha256 必须是 LF 规范化源 JSON 的 sha256");
-    assert.equal(mdSha, EXPECTED_LF_SHA256.md, "sourceReportMdSha256 必须是 LF 规范化源 MD 的 sha256");
+    assert.equal(jsonSha, sha256(sourceJson), "sourceResultSha256 必须是 LF 规范化源 JSON 的 sha256");
+    assert.equal(mdSha, sha256(sourceMd), "sourceReportMdSha256 必须是 LF 规范化源 MD 的 sha256");
     assert.equal(report.source.m0aSchema, "m0a-static-1");
-    assert.equal(report.source.m0aGeneratedAt, "2026-12-24");
+    assert.match(report.source.m0aGeneratedAt, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(report.source.m0aGeneratedAt, report.generatedAt);
     assert.equal(report.source.sourceReportRel, "../audit/reports/m0a/m0a-results.json");
     assert.equal(report.source.sourceResultSha256, jsonSha);
     assert.equal(report.source.sourceReportMdSha256, mdSha);
@@ -341,4 +338,19 @@ test("默认 ../audit、环境变量 AUDIT_ROOT 与 --audit-root 优先级", () 
   } finally {
     rmSync(layout, { recursive: true, force: true });
   }
+});
+
+test("latestReportDate 取各源报告最大日期且同源重复刷新字节一致", async () => {
+  const { computeLatestReportDate } = await import("../tools/lib/refresh.mjs");
+  const map = new Map([
+    ["experiments/a.json", Buffer.from(JSON.stringify({ startedAt: "2026-12-26T01:02:03.000Z" }))],
+    ["experiments/b.json", Buffer.from(JSON.stringify({ generatedAt: "2026-12-25" }))],
+    ["notes/skip.md", Buffer.from("# not json\n")]
+  ]);
+  assert.equal(computeLatestReportDate({ generatedAt: "2026-12-26" }, { rawFiles: map }), "2026-12-26");
+  assert.equal(computeLatestReportDate({ generatedAt: "2026-12-24" }, { rawFiles: map }), "2026-12-26");
+  assert.equal(computeLatestReportDate({ generatedAt: "2026-12-24" }, { rawFiles: new Map() }), null);
+  const committed = JSON.parse(readFileSync(path.join(pkgRoot, "data", "report.json"), "utf8"));
+  assert.match(committed.latestReportDate || committed.generatedAt, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(committed.latestReportDate >= committed.generatedAt, true);
 });
